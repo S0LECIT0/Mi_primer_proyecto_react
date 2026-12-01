@@ -275,6 +275,28 @@ export const orderService = {
   }
 }
 
+// -------------------------------------------------------------
+// 7. Servicio de Reseñas / Miniblog de Experiencias
+// -------------------------------------------------------------
+export const reviewService = {
+  async getAll() {
+    return await apiFetch('/reviews')
+  },
+
+  async create(reviewData) {
+    return await apiFetch('/reviews', {
+      method: 'POST',
+      body: JSON.stringify(reviewData)
+    })
+  },
+
+  async delete(id) {
+    return await apiFetch(`/reviews/${id}`, {
+      method: 'DELETE'
+    })
+  }
+}
+
 export default {
   API_BASE_URL,
   apiFetch,
@@ -283,5 +305,6 @@ export default {
   productService,
   categoryService,
   orderService,
+  reviewService,
   healthService
 }

@@ -5,10 +5,12 @@ import Nosotros from './pages/Nosotros'
 import Contacto from './pages/Contacto'
 import Login from './pages/Login'
 import Productos from './pages/Productos'
+import Experiencias from './pages/Experiencias'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminProducts from './pages/admin/AdminProducts'
+import AdminReviews from './pages/admin/AdminReviews'
 
 function App() {
   return (
@@ -20,12 +22,14 @@ function App() {
         <Route path="/contacto" element={<Contacto />} />
         <Route path="/login" element={<Login />} />
         <Route path="/productos" element={<Productos />} />
+        <Route path="/experiencias" element={<Experiencias />} />
 
         {/* Panel Administrativo (Módulos CRUD, Roles y Permisos) */}
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminDashboard />} />
           <Route path="usuarios" element={<AdminUsers />} />
           <Route path="productos" element={<AdminProducts />} />
+          <Route path="resenas" element={<AdminReviews />} />
         </Route>
 
         {/* Ruta comodín para redirigir al inicio */}

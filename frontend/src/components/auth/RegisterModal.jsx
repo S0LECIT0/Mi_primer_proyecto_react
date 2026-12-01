@@ -68,11 +68,10 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
 
   // 6. Validaciones de Contraseña en tiempo real:
   const hasNoSpaces = formData.password.length > 0 && !/\s/.test(formData.password)
-  const hasMinLength = formData.password.length >= 10
+  const hasMinLength = formData.password.length >= 8
   const hasUpperCase = /[A-Z]/.test(formData.password)
-  const hasLowerCase = /[a-z]/.test(formData.password)
   const hasNumber = /[0-9]/.test(formData.password)
-  const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>_\-]/.test(formData.password)
+  const hasSpecialChar = /[*_\-.,]/.test(formData.password)
 
   // No incluir el nombre ni el apellido en la contraseña
   const passwordLower = formData.password.toLowerCase()
@@ -87,7 +86,6 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
     hasNoSpaces &&
     hasMinLength &&
     hasUpperCase &&
-    hasLowerCase &&
     hasNumber &&
     hasSpecialChar &&
     notContainsName &&
@@ -106,9 +104,17 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target
+    let nextValue = value
+    if (name === 'telefono') {
+      let digitCount = 0
+      nextValue = value.replace(/[0-9]/g, (digit) => {
+        digitCount += 1
+        return digitCount <= 15 ? digit : ''
+      })
+    }
     setFormData((prev) => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : value
+      [name]: type === 'checkbox' ? checked : nextValue
     }))
   }
 
@@ -302,6 +308,7 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
                 onChange={handleChange}
                 onBlur={() => handleBlur('numeroDocumento')}
                 placeholder="Ej. 1020304050"
+                maxLength={15}
                 required
                 className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
                   touched.numeroDocumento
@@ -363,6 +370,7 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
                 onChange={handleChange}
                 onBlur={() => handleBlur('telefono')}
                 placeholder="+57 300 123 4567"
+                maxLength={25}
                 required
                 className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
                   touched.telefono
@@ -433,7 +441,7 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
                 value={formData.password}
                 onChange={handleChange}
                 onBlur={() => handleBlur('password')}
-                placeholder="Mínimo 10 caracteres"
+                placeholder="Mínimo 8 caracteres"
                 required
                 className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
                   touched.password
@@ -478,7 +486,7 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
               <span className={`flex items-center gap-1.5 ${hasMinLength ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
-                {hasMinLength ? '✓' : '○'} Mínimo 10 caracteres
+                {hasMinLength ? '✓' : '○'} Mínimo 8 caracteres
               </span>
               <span className={`flex items-center gap-1.5 ${hasNoSpaces && formData.password.length > 0 ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
                 {hasNoSpaces && formData.password.length > 0 ? '✓' : '○'} Sin espacios en blanco
@@ -486,14 +494,11 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
               <span className={`flex items-center gap-1.5 ${hasUpperCase ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
                 {hasUpperCase ? '✓' : '○'} Al menos 1 mayúscula
               </span>
-              <span className={`flex items-center gap-1.5 ${hasLowerCase ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
-                {hasLowerCase ? '✓' : '○'} Al menos 1 minúscula
-              </span>
               <span className={`flex items-center gap-1.5 ${hasNumber ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
                 {hasNumber ? '✓' : '○'} Al menos 1 número
               </span>
               <span className={`flex items-center gap-1.5 ${hasSpecialChar ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
-                {hasSpecialChar ? '✓' : '○'} Al menos 1 carácter especial (!@#$...)
+                {hasSpecialChar ? '✓' : '○'} Al menos 1 carácter especial (* _ - . ,)
               </span>
               <span className={`flex items-center gap-1.5 sm:col-span-2 ${notContainsName && formData.password.length > 0 ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
                 {notContainsName && formData.password.length > 0 ? '✓' : '○'} No incluye tu nombre ni apellido

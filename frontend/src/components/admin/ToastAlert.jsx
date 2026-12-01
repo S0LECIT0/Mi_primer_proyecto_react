@@ -14,7 +14,7 @@ export default function ToastAlert({ message, type = 'success', onClose, duratio
   const isSuccess = type === 'success'
 
   return (
-    <div className="fixed top-6 right-6 z-50 animate-fadeIn">
+    <div className="fixed top-6 right-6 z-[100] animate-fadeIn">
       <div className={`flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-xs sm:text-sm font-medium ${
         isSuccess
           ? 'bg-emerald-50 text-emerald-800 border-emerald-200'

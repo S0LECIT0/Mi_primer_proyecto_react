@@ -57,6 +57,7 @@ class Usuario(Base):
 
     rol = relationship("Rol", back_populates="usuarios")
     pedidos = relationship("Pedido", back_populates="usuario")
+    resenas = relationship("Resena", back_populates="usuario", cascade="all, delete-orphan")
 
 
 class Categoria(Base):
@@ -118,3 +119,15 @@ class DetallePedido(Base):
 
     pedido = relationship("Pedido", back_populates="items")
     producto = relationship("Producto", back_populates="detalles")
+
+
+class Resena(Base):
+    __tablename__ = "resenas"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=False, index=True)
+    calificacion = Column(Integer, nullable=False)
+    comentario = Column(String(250), nullable=False)
+    fecha_creacion = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+    usuario = relationship("Usuario", back_populates="resenas")

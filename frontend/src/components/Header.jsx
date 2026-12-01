@@ -76,6 +76,9 @@ export default function Header() {
             <NavLink to="/productos" className={navLinkClass}>
               Productos
             </NavLink>
+            <NavLink to="/experiencias" className={navLinkClass}>
+              Experiencias
+            </NavLink>
             <NavLink to="/nosotros" className={navLinkClass}>
               ¿Quiénes somos?
             </NavLink>
@@ -162,6 +165,13 @@ export default function Header() {
             className={mobileNavLinkClass}
           >
             Productos
+          </NavLink>
+          <NavLink
+            to="/experiencias"
+            onClick={() => setMobileMenuOpen(false)}
+            className={mobileNavLinkClass}
+          >
+            Experiencias
           </NavLink>
           <NavLink
             to="/nosotros"

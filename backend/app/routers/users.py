@@ -56,7 +56,7 @@ def update_user(
     db: Session = Depends(get_db),
     admin: Usuario = Depends(require_admin),
 ):
-    return user_service.update_user_by_admin(user_id, user_in, db)
+    return user_service.update_user_by_admin(user_id, user_in, db, admin=admin)
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_200_OK)

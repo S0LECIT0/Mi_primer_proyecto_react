@@ -39,6 +39,7 @@ export default function AdminUsers() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [selectedUser, setSelectedUser] = useState(null)
+  const [modalError, setModalError] = useState('')
 
   // Modal de Confirmación de Eliminación
   const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false)
@@ -117,6 +118,7 @@ export default function AdminUsers() {
   const handleOpenCreate = () => {
     setIsEditing(false)
     setSelectedUser(null)
+    setModalError('')
     setFormData({
       nombre: '',
       apellido: '',
@@ -136,6 +138,7 @@ export default function AdminUsers() {
   const handleOpenEdit = (user) => {
     setIsEditing(true)
     setSelectedUser(user)
+    setModalError('')
     setFormData({
       nombre: user.nombre,
       apellido: user.apellido,
@@ -154,40 +157,80 @@ export default function AdminUsers() {
   // Guardar (Crear o Actualizar vía FastAPI)
   const handleSaveUser = async (e) => {
     e.preventDefault()
+    setModalError('')
 
     const nombreTrim = formData.nombre.trim()
     const apellidoTrim = formData.apellido.trim()
     const correoTrim = formData.correo.trim().toLowerCase()
     const docTrim = formData.numeroDocumento.trim()
 
+    const showValidationError = (msg) => {
+      setModalError(msg)
+      setToast({ message: msg, type: 'error' })
+    }
+
     if (!nombreTrim || !apellidoTrim || !correoTrim || !docTrim) {
-      setToast({ message: 'Todos los campos marcados son obligatorios.', type: 'error' })
+      showValidationError('Todos los campos marcados son obligatorios.')
+      return
+    }
+
+    if (nombreTrim.length < 2 || apellidoTrim.length < 2) {
+      showValidationError('El nombre y apellido deben tener al menos 2 caracteres.')
       return
     }
 
     if (/[0-9]/.test(nombreTrim) || /[0-9]/.test(apellidoTrim)) {
-      setToast({ message: 'El nombre y apellido no pueden contener números.', type: 'error' })
+      showValidationError('El nombre y apellido no pueden contener números.')
       return
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoTrim)) {
-      setToast({ message: 'El formato de correo no es válido.', type: 'error' })
+      showValidationError('El formato de correo no es válido.')
+      return
+    }
+
+    if (docTrim.length < 5) {
+      showValidationError('El número de documento debe tener al menos 5 caracteres.')
       return
     }
 
     if (!isEditing && formData.password.length < 8) {
-      setToast({ message: 'La contraseña debe tener al menos 8 caracteres.', type: 'error' })
+      showValidationError('La contraseña debe tener al menos 8 caracteres.')
       return
     }
 
     if (isEditing && formData.password && formData.password.length < 8) {
-      setToast({ message: 'Si cambias la contraseña, debe tener al menos 8 caracteres.', type: 'error' })
+      showValidationError('Si cambias la contraseña, debe tener al menos 8 caracteres.')
       return
     }
 
     setSaving(true)
 
     if (isEditing && selectedUser) {
+      const targetIsAdmin = selectedUser.rol === 'Administrador' || selectedUser.rol_id === 1
+      const isSelf = selectedUser.id === currentUser?.id
+      const isSoleActiveAdmin = targetIsAdmin && selectedUser.activo && activeAdminsCount <= 1
+
+      if ((isSelf || isSoleActiveAdmin) && formData.estado === 'Inactivo') {
+        showValidationError(
+          isSelf
+            ? 'No puedes desactivar tu propia cuenta de Administrador.'
+            : 'No se puede desactivar al único Administrador activo del sistema.'
+        )
+        setSaving(false)
+        return
+      }
+
+      if ((isSelf || isSoleActiveAdmin) && Number(formData.rol_id) !== 1) {
+        showValidationError(
+          isSelf
+            ? 'No puedes cambiar tu propio rol de Administrador.'
+            : 'No puedes cambiar el rol del único Administrador activo del sistema.'
+        )
+        setSaving(false)
+        return
+      }
+
       const payload = {
         nombre: nombreTrim,
         apellido: apellidoTrim,
@@ -207,7 +250,7 @@ export default function AdminUsers() {
       setSaving(false)
 
       if (!res.ok) {
-        setToast({ message: res.error || 'No fue posible actualizar el usuario.', type: 'error' })
+        showValidationError(res.error || 'No fue posible actualizar el usuario.')
         return
       }
 
@@ -232,7 +275,7 @@ export default function AdminUsers() {
       setSaving(false)
 
       if (!res.ok) {
-        setToast({ message: res.error || 'No fue posible crear el usuario.', type: 'error' })
+        showValidationError(res.error || 'No fue posible crear el usuario.')
         return
       }
 
@@ -241,13 +284,42 @@ export default function AdminUsers() {
       setToast({ message: `Usuario ${mapped.nombre} creado y guardado en base de datos.`, type: 'success' })
     }
 
+    setModalError('')
     setIsModalOpen(false)
+  }
+
+  const activeAdminsCount = users.filter((u) => (u.rol === 'Administrador' || u.rol_id === 1) && u.activo).length
+  const totalAdminsCount = users.filter((u) => u.rol === 'Administrador' || u.rol_id === 1).length
+
+  const isDeactivationBlocked = (user) => {
+    if (!user?.activo) return false
+    const isTargetAdmin = user.rol === 'Administrador' || user.rol_id === 1
+    if (!isTargetAdmin) return false
+    return user.id === currentUser?.id || activeAdminsCount <= 1
+  }
+
+  const isDeletionBlocked = (user) => {
+    if (user.id === currentUser?.id) return true
+    const isTargetAdmin = user.rol === 'Administrador' || user.rol_id === 1
+    if (!isTargetAdmin) return false
+    return totalAdminsCount <= 1 || (user.activo && activeAdminsCount <= 1)
   }
 
   // Cambiar estado Activo / Inactivo en FastAPI
   const handleToggleStatus = async (userId) => {
     const targetUser = users.find((u) => u.id === userId)
     if (!targetUser) return
+
+    if (isDeactivationBlocked(targetUser)) {
+      setToast({
+        message:
+          targetUser.id === currentUser?.id
+            ? 'No puedes desactivar tu propia cuenta de Administrador.'
+            : 'No se puede desactivar al único Administrador activo del sistema.',
+        type: 'error'
+      })
+      return
+    }
 
     const nuevoActivo = !targetUser.activo
     const res = await userService.update(userId, { activo: nuevoActivo })
@@ -263,6 +335,16 @@ export default function AdminUsers() {
   }
 
   const handleRequestDelete = (user) => {
+    if (isDeletionBlocked(user)) {
+      setToast({
+        message:
+          user.id === currentUser?.id
+            ? 'No puedes eliminar tu propia cuenta de Administrador.'
+            : 'No se puede eliminar al único Administrador del sistema.',
+        type: 'error'
+      })
+      return
+    }
     setUserToDelete(user)
     setIsConfirmDeleteOpen(true)
   }
@@ -437,19 +519,33 @@ export default function AdminUsers() {
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleStatus(u.id)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all ${
-                          u.estado === 'Activo'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                            : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
-                        }`}
-                        title="Haz clic para alternar estado"
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full ${u.estado === 'Activo' ? 'bg-emerald-500' : 'bg-rose-500'}`}></span>
-                        <span>{u.estado}</span>
-                      </button>
+                      {isDeactivationBlocked(u) ? (
+                        <span
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 opacity-80 cursor-not-allowed"
+                          title={
+                            u.id === currentUser?.id
+                              ? 'No puedes desactivar tu propia cuenta'
+                              : 'Único Administrador activo (protegido)'
+                          }
+                        >
+                          <span>🔒</span>
+                          <span>{u.estado}</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStatus(u.id)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all ${
+                            u.estado === 'Activo'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                              : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
+                          }`}
+                          title="Haz clic para alternar estado"
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${u.estado === 'Activo' ? 'bg-emerald-500' : 'bg-rose-500'}`}></span>
+                          <span>{u.estado}</span>
+                        </button>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-4 sm:px-6 text-center">
@@ -465,9 +561,18 @@ export default function AdminUsers() {
 
                         <button
                           type="button"
+                          disabled={isDeletionBlocked(u)}
                           onClick={() => handleRequestDelete(u)}
-                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
-                          title="Eliminar usuario"
+                          className={`p-1.5 rounded-lg transition-colors ${
+                            isDeletionBlocked(u)
+                              ? 'text-gray-300 cursor-not-allowed'
+                              : 'text-rose-600 hover:bg-rose-50'
+                          }`}
+                          title={
+                            isDeletionBlocked(u)
+                              ? 'No se puede eliminar al único Administrador o tu propia cuenta'
+                              : 'Eliminar usuario'
+                          }
                         >
                           🗑️
                         </button>
@@ -507,7 +612,13 @@ export default function AdminUsers() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveUser} className="p-5 sm:p-6 space-y-3.5 max-h-[75vh] overflow-y-auto">
+            <form noValidate onSubmit={handleSaveUser} className="p-5 sm:p-6 space-y-3.5 max-h-[75vh] overflow-y-auto">
+              {modalError && (
+                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+                  <span>⚠️</span>
+                  <span>{modalError}</span>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-logo-brown mb-1">Nombre *</label>
@@ -609,31 +720,50 @@ export default function AdminUsers() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-logo-brown mb-1">Rol en el Sistema *</label>
-                  <select
-                    value={formData.rol_id}
-                    onChange={(e) => setFormData({ ...formData, rol_id: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs bg-white outline-none focus:border-logo-pink font-semibold"
-                  >
-                    {availableRoles.map((r) => (
-                      <option key={r.id} value={r.id}>{r.nombre}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-logo-brown mb-1">Estado de Cuenta</label>
-                  <select
-                    value={formData.estado}
-                    onChange={(e) => setFormData({ ...formData, estado: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs bg-white outline-none focus:border-logo-pink font-semibold"
-                  >
-                    <option value="Activo">Activo</option>
-                    <option value="Inactivo">Inactivo</option>
-                  </select>
-                </div>
-              </div>
+              {(() => {
+                const lockAdminRoleAndStatus =
+                  isEditing &&
+                  selectedUser &&
+                  (selectedUser.rol === 'Administrador' || selectedUser.rol_id === 1) &&
+                  (selectedUser.id === currentUser?.id || (selectedUser.activo && activeAdminsCount <= 1))
+
+                return (
+                  <div className="space-y-1.5">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-logo-brown mb-1">Rol en el Sistema *</label>
+                        <select
+                          value={formData.rol_id}
+                          disabled={lockAdminRoleAndStatus}
+                          onChange={(e) => setFormData({ ...formData, rol_id: Number(e.target.value) })}
+                          className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs bg-white outline-none focus:border-logo-pink font-semibold disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
+                        >
+                          {availableRoles.map((r) => (
+                            <option key={r.id} value={r.id}>{r.nombre}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-logo-brown mb-1">Estado de Cuenta</label>
+                        <select
+                          value={formData.estado}
+                          disabled={lockAdminRoleAndStatus}
+                          onChange={(e) => setFormData({ ...formData, estado: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs bg-white outline-none focus:border-logo-pink font-semibold disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
+                        >
+                          <option value="Activo">Activo</option>
+                          <option value="Inactivo">Inactivo</option>
+                        </select>
+                      </div>
+                    </div>
+                    {lockAdminRoleAndStatus && (
+                      <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
+                        🔒 Este Administrador está protegido y no puede ser desactivado ni cambiar de rol mientras sea el único activo o tu propia sesión.
+                      </p>
+                    )}
+                  </div>
+                )
+              })()}
 
               <div className="pt-4 flex items-center justify-end gap-2.5 border-t border-logo-pink/20">
                 <button

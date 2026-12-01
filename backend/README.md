@@ -85,3 +85,15 @@ Una vez iniciado el servidor, puedes probar todos los endpoints desde tu navegad
 - `POST /api/orders`: Generación de pedido con validación de stock y cálculo de totales.
 - `GET /api/orders`: Historial de pedidos (cliente consulta los suyos, admin consulta todos).
 - `PUT /api/orders/{id}/status`: Actualización de estado en cocina o despacho.
+
+## 5. Validaciones y autenticación por tokens
+
+El registro valida los campos también en el backend. El documento admite de 6 a 15 caracteres alfanuméricos; el teléfono admite entre 7 y 15 dígitos (con `+`, espacios o guiones opcionales). Las contraseñas nuevas deben tener al menos 8 caracteres, una mayúscula, un número y uno de estos caracteres especiales: `* _ - . ,`; no se permiten espacios.
+
+El sistema ya utiliza JWT:
+
+- `POST /api/auth/login` y `POST /api/auth/register` devuelven `access_token` y `token_type: "bearer"`.
+- El token de acceso se crea en `backend/app/services/auth_service.py` mediante `create_access_token`, definido en `backend/app/security.py`. Su duración predeterminada es de 480 minutos y se configura con `ACCESS_TOKEN_EXPIRE_MINUTES`.
+- El frontend guarda el token al iniciar sesión en `localStorage` si se marca “recordarme”, o en `sessionStorage` en caso contrario. `frontend/src/services/api.js` lo adjunta como `Authorization: Bearer <token>` en las solicitudes; `get_current_user` lo valida y obtiene el usuario actual.
+- El registro también devuelve un token, pero el formulario actual no lo guarda automáticamente; tras registrarse, el usuario inicia sesión y ahí se almacena.
+- Recuperación usa un JWT distinto y temporal (15 minutos por defecto), marcado con `purpose: "password_reset"`. Se valida exclusivamente para restablecer la contraseña y no sirve como token de acceso. La configuración está en `backend/app/config.py`.

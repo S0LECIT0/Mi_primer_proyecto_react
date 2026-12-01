@@ -1,9 +1,18 @@
+from contextlib import asynccontextmanager
 from datetime import datetime
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import engine, Base
-from app.routers import auth, users, products, categories, orders
+from app.routers import auth, users, products, categories, orders, reviews
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Asegurar que las tablas (incluida resenas) existan al iniciar el servidor
+    Base.metadata.create_all(bind=engine)
+    yield
+
 
 # Inicializar aplicación FastAPI con Swagger UI en /docs
 app = FastAPI(
@@ -12,6 +21,7 @@ app = FastAPI(
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 # Configurar Middleware CORS para permitir solicitudes del Frontend React (Vite)
@@ -29,6 +39,7 @@ app.include_router(users.router)
 app.include_router(categories.router)
 app.include_router(products.router)
 app.include_router(orders.router)
+app.include_router(reviews.router)
 
 @app.get("/", tags=["General"])
 def read_root():

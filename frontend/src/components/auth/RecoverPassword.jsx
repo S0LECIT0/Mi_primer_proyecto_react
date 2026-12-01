@@ -18,6 +18,9 @@ export default function RecoverPassword({ onBackToLogin }) {
   const isNewPasswordValid =
     newPassword.length >= 8 &&
     !/\s/.test(newPassword) &&
+    /[A-Z]/.test(newPassword) &&
+    /[0-9]/.test(newPassword) &&
+    /[*_\-.,]/.test(newPassword) &&
     newPassword === confirmPassword
 
   const handleRequestSubmit = async (e) => {
@@ -53,8 +56,14 @@ export default function RecoverPassword({ onBackToLogin }) {
       setErrorMsg('Debes ingresar el token de recuperación.')
       return
     }
-    if (newPassword.length < 8 || /\s/.test(newPassword)) {
-      setErrorMsg('La nueva contraseña debe tener al menos 8 caracteres y sin espacios.')
+    if (
+      newPassword.length < 8 ||
+      /\s/.test(newPassword) ||
+      !/[A-Z]/.test(newPassword) ||
+      !/[0-9]/.test(newPassword) ||
+      !/[*_\-.,]/.test(newPassword)
+    ) {
+      setErrorMsg('La contraseña debe tener mínimo 8 caracteres, una mayúscula, un número y un carácter especial (* _ - . ,), sin espacios.')
       return
     }
     if (newPassword !== confirmPassword) {
@@ -165,7 +174,7 @@ export default function RecoverPassword({ onBackToLogin }) {
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="block text-xs font-semibold text-logo-brown">
-                Nueva Contraseña (mínimo 8 caracteres) *
+                Nueva Contraseña (mínimo 8 caracteres, mayúscula, número y carácter especial) *
               </label>
               <button
                 type="button"
@@ -179,7 +188,7 @@ export default function RecoverPassword({ onBackToLogin }) {
               type={showPassword ? 'text' : 'password'}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Mínimo 8 caracteres"
+              placeholder="Ej. Dulce123*"
               required
               className="w-full px-3.5 py-2.5 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
             />

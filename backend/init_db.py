@@ -6,7 +6,7 @@ Uso:
 
 from datetime import datetime
 from app.database import engine, Base, SessionLocal
-from app.models import Rol, Permiso, Usuario, Categoria, Producto, Pedido, DetallePedido, roles_permisos
+from app.models import Rol, Permiso, Usuario, Categoria, Producto, Pedido, DetallePedido, Resena, roles_permisos
 from app.security import get_password_hash
 
 def seed_database():

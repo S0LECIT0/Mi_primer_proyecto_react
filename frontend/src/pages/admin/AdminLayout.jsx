@@ -142,6 +142,13 @@ export default function AdminLayout() {
             <span className="text-lg">🧁</span>
             <span>Catálogo de Postres</span>
           </NavLink>
+
+          {isAdmin && (
+            <NavLink to="/admin/resenas" className={navLinkClass}>
+              <span className="text-lg">💬</span>
+              <span>Reseñas y Miniblog</span>
+            </NavLink>
+          )}
         </nav>
 
         {/* Pie del Sidebar: Ver Tienda y Cerrar Sesión */}
@@ -194,6 +201,11 @@ export default function AdminLayout() {
               <NavLink to="/admin/productos" onClick={() => setMobileSidebarOpen(false)} className={navLinkClass}>
                 <span>🧁</span> <span>Catálogo de Postres</span>
               </NavLink>
+              {isAdmin && (
+                <NavLink to="/admin/resenas" onClick={() => setMobileSidebarOpen(false)} className={navLinkClass}>
+                  <span>💬</span> <span>Reseñas y Miniblog</span>
+                </NavLink>
+              )}
               <Link to="/" onClick={() => setMobileSidebarOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm text-logo-brown">
                 <span>🛍️</span> <span>Tienda Pública</span>
               </Link>
@@ -231,6 +243,7 @@ export default function AdminLayout() {
                 {location.pathname === '/admin' && 'Panel de Administración'}
                 {location.pathname === '/admin/usuarios' && 'Gestión de Usuarios y Roles'}
                 {location.pathname === '/admin/productos' && 'Gestión del Catálogo de Postres'}
+                {location.pathname === '/admin/resenas' && 'Moderación del Miniblog'}
               </h2>
               <span className="text-[11px] text-logo-brownLight font-light hidden sm:inline">
                 Dulce Delicia Repostería &bull; Conectado a FastAPI

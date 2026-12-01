@@ -4,6 +4,7 @@ import Header from '../components/Header'
 import Footer from '../components/Footer'
 import Carousel from '../components/Carousel'
 import WhatsAppButton from '../components/WhatsAppButton'
+import MiniBlog from '../components/MiniBlog'
 import logo from '../assets/logo.jpg'
 
 // ─── Hero Slides ─────────────────────────────────────────────────────────────
@@ -81,25 +82,6 @@ const valores = [
     emoji: '🛵',
     titulo: 'Entrega Cuidadosa',
     desc: 'Empacado con protección especial para que tu postre llegue impecable y fresco hasta tu puerta.',
-  },
-]
-
-// ─── Testimonios ─────────────────────────────────────────────────────────────
-const testimonios = [
-  {
-    nombre: 'Laura M.',
-    texto: '¡La torta de mi cumpleaños fue un éxito total! Todos preguntaron dónde la había pedido. Absolutamente deliciosa.',
-    estrellas: 5,
-  },
-  {
-    nombre: 'Carlos R.',
-    texto: 'El tiramisú que pedí para mi reunión de empresa fue el mejor que he probado. Volvería a pedir sin dudarlo.',
-    estrellas: 5,
-  },
-  {
-    nombre: 'Sofía T.',
-    texto: 'Atención personalizada, entrega puntual y un sabor increíble. Dulce Delicia superó todas mis expectativas.',
-    estrellas: 5,
   },
 ]
 
@@ -438,31 +420,10 @@ export default function Index() {
           </div>
         </section>
 
-        {/* ── 7. Testimonios ─────────────────────────────────────────────── */}
+        {/* ── 7. Miniblog de Experiencias Reales ─────────────────────────── */}
         <section className="py-14 px-4 sm:px-6 lg:px-8 bg-logo-vanilla border-t border-logo-pink/15">
-          <div className="max-w-4xl mx-auto">
-            <div className="text-center mb-10">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-logo-brown">
-                Lo que Dicen Nuestros Clientes
-              </h2>
-              <div className="w-12 h-1 bg-logo-pink mx-auto my-3 rounded-full" />
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {testimonios.map((t, i) => (
-                <div
-                  key={i}
-                  className="bg-white rounded-2xl p-6 border border-logo-pink/20 shadow-sm hover:shadow-md transition-shadow"
-                >
-                  <div className="flex gap-0.5 mb-3">
-                    {Array.from({ length: t.estrellas }).map((_, j) => (
-                      <span key={j} className="text-yellow-400 text-sm">★</span>
-                    ))}
-                  </div>
-                  <p className="text-sm text-logo-brownLight leading-relaxed italic mb-4">"{t.texto}"</p>
-                  <span className="text-xs font-bold text-logo-brown">— {t.nombre}</span>
-                </div>
-              ))}
-            </div>
+          <div className="max-w-5xl mx-auto">
+            <MiniBlog maxItems={3} showViewAllLink={true} />
           </div>
         </section>
 

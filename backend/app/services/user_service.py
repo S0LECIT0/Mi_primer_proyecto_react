@@ -83,10 +83,50 @@ def create_user_by_admin(user_in: AdminUsuarioCreate, db: Session) -> Usuario:
     return nuevo_usuario
 
 
-def update_user_by_admin(user_id: int, user_in: UsuarioUpdate, db: Session) -> Usuario:
+def _is_admin_user(user: Usuario) -> bool:
+    return user.rol_id == 1 or (user.rol is not None and user.rol.nombre == "Administrador")
+
+
+def _count_active_admins(db: Session) -> int:
+    return db.query(Usuario).filter(Usuario.rol_id == 1, Usuario.activo == True).count()
+
+
+def update_user_by_admin(
+    user_id: int,
+    user_in: UsuarioUpdate,
+    db: Session,
+    admin: Optional[Usuario] = None,
+) -> Usuario:
     """Actualiza datos, rol, estado o contraseña de un usuario existente."""
     user = get_user_or_404(user_id, db)
     update_data = user_in.model_dump(exclude_unset=True)
+
+    is_target_admin = _is_admin_user(user)
+    is_self = admin is not None and user.id == admin.id
+
+    if update_data.get("activo") is False:
+        if is_self:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No puedes desactivar tu propia cuenta de Administrador.",
+            )
+        if is_target_admin and user.activo and _count_active_admins(db) <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No se puede desactivar al único Administrador activo del sistema.",
+            )
+
+    if "rol_id" in update_data and update_data["rol_id"] is not None and update_data["rol_id"] != 1:
+        if is_self:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No puedes cambiar tu propio rol de Administrador.",
+            )
+        if is_target_admin and user.activo and _count_active_admins(db) <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No puedes cambiar el rol del único Administrador activo del sistema.",
+            )
 
     if "email" in update_data and update_data["email"]:
         normalized_email = update_data["email"].strip().lower()
@@ -145,6 +185,15 @@ def delete_user_by_admin(user_id: int, admin: Usuario, db: Session) -> dict:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No puedes eliminar tu propia cuenta de Administrador principal.",
         )
+
+    if _is_admin_user(user):
+        total_admins = db.query(Usuario).filter(Usuario.rol_id == 1).count()
+        active_admins = _count_active_admins(db)
+        if total_admins <= 1 or (user.activo and active_admins <= 1):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No se puede eliminar al único Administrador del sistema. Debe haber más de un Administrador.",
+            )
 
     if user.pedidos and len(user.pedidos) > 0:
         user.activo = False

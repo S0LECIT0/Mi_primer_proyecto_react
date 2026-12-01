@@ -1,6 +1,36 @@
 from datetime import datetime
-from typing import Optional, List
-from pydantic import BaseModel, EmailStr, Field
+import re
+from typing import Annotated, Optional, List
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
+
+
+def validate_password(value: str) -> str:
+    if not re.search(r"[A-Z]", value):
+        raise ValueError("La contraseña debe incluir al menos una letra mayúscula.")
+    if not re.search(r"[0-9]", value):
+        raise ValueError("La contraseña debe incluir al menos un número.")
+    if not re.search(r"[*_\-.,]", value):
+        raise ValueError("La contraseña debe incluir al menos un carácter especial: * _ - . ,")
+    if re.search(r"\s", value):
+        raise ValueError("La contraseña no puede contener espacios.")
+    return value
+
+
+def validate_phone(value: Optional[str]) -> Optional[str]:
+    if value is None or value == "":
+        return value
+    digits = re.sub(r"\D", "", value)
+    if not re.fullmatch(r"[0-9+ -]+", value) or not 7 <= len(digits) <= 15:
+        raise ValueError("El teléfono debe contener entre 7 y 15 dígitos.")
+    return value
+
+
+Password = Annotated[str, Field(min_length=8), AfterValidator(validate_password)]
+PhoneNumber = Annotated[
+    Optional[str],
+    Field(max_length=25),
+    AfterValidator(validate_phone),
+]
 
 # -------------------------------------------------------------
 # Esquemas de Roles y Permisos
@@ -30,17 +60,17 @@ class UsuarioBase(BaseModel):
     nombre: str = Field(..., min_length=2, max_length=100)
     apellido: str = Field(..., min_length=2, max_length=100)
     tipo_documento: str = Field(default="CC")
-    numero_documento: str = Field(..., min_length=5, max_length=30)
-    telefono: Optional[str] = None
+    numero_documento: str = Field(..., min_length=6, max_length=15, pattern="^[a-zA-Z0-9]+$")
+    telefono: PhoneNumber = None
     direccion: Optional[str] = None
     email: EmailStr
 
 class UsuarioCreate(UsuarioBase):
-    password: str = Field(..., min_length=8)
+    password: Password
     rol_id: Optional[int] = 3  # Por defecto: Cliente
 
 class AdminUsuarioCreate(UsuarioBase):
-    password: str = Field(..., min_length=8)
+    password: Password
     rol_id: int = Field(default=3, ge=1)
     activo: bool = True
 
@@ -48,11 +78,13 @@ class UsuarioUpdate(BaseModel):
     nombre: Optional[str] = Field(None, min_length=2, max_length=100)
     apellido: Optional[str] = Field(None, min_length=2, max_length=100)
     tipo_documento: Optional[str] = None
-    numero_documento: Optional[str] = Field(None, min_length=5, max_length=30)
-    telefono: Optional[str] = None
+    numero_documento: Optional[str] = Field(
+        None, min_length=6, max_length=15, pattern="^[a-zA-Z0-9]+$"
+    )
+    telefono: PhoneNumber = None
     direccion: Optional[str] = None
     email: Optional[EmailStr] = None
-    password: Optional[str] = Field(None, min_length=8)
+    password: Optional[Password] = None
     rol_id: Optional[int] = None
     activo: Optional[bool] = None
 
@@ -82,7 +114,7 @@ class RecoverPasswordResponse(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     token: str = Field(..., min_length=10)
-    new_password: str = Field(..., min_length=8)
+    new_password: Password
 
 class MessageResponse(BaseModel):
     message: str
@@ -182,6 +214,45 @@ class PedidoResponse(BaseModel):
     fecha_actualizacion: datetime
     usuario: Optional[UsuarioResponse] = None
     items: List[DetallePedidoResponse] = []
+
+    class Config:
+        from_attributes = True
+
+
+# -------------------------------------------------------------
+# Esquemas de Reseñas / Miniblog de Experiencias
+# -------------------------------------------------------------
+class ResenaCreate(BaseModel):
+    calificacion: int = Field(..., ge=1, le=5)
+    comentario: str = Field(..., min_length=3, max_length=250)
+
+    @field_validator("comentario")
+    @classmethod
+    def validate_comentario(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 3:
+            raise ValueError("El comentario debe tener al menos 3 caracteres.")
+        if len(cleaned) > 250:
+            raise ValueError("El comentario no puede superar los 250 caracteres.")
+        return cleaned
+
+
+class ResenaAutorResponse(BaseModel):
+    id: int
+    nombre: str
+    apellido: str
+
+    class Config:
+        from_attributes = True
+
+
+class ResenaResponse(BaseModel):
+    id: int
+    usuario_id: int
+    calificacion: int
+    comentario: str
+    fecha_creacion: datetime
+    usuario: Optional[ResenaAutorResponse] = None
 
     class Config:
         from_attributes = True
