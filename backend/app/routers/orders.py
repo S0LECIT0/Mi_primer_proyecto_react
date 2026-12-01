@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Usuario
 from app.schemas import PedidoCreate, PedidoResponse, PedidoStatusUpdate
-from app.security import get_current_user, require_staff
+from app.security import get_current_user, require_admin, require_staff
 from app.services import order_service
 
 router = APIRouter(prefix="/api/orders", tags=["Pedidos"])
@@ -37,11 +37,47 @@ def create_order(
     return order_service.create_order(order_in, current_user, db)
 
 
+@router.post("/{order_id}/claim-kitchen", response_model=PedidoResponse)
+def claim_kitchen_order(
+    order_id: int,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_staff),
+):
+    return order_service.claim_kitchen_order(order_id, current_user, db)
+
+
+@router.post("/{order_id}/finish-kitchen", response_model=PedidoResponse)
+def finish_kitchen_order(
+    order_id: int,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_staff),
+):
+    return order_service.finish_kitchen_order(order_id, current_user, db)
+
+
+@router.post("/{order_id}/claim-delivery", response_model=PedidoResponse)
+def claim_delivery_order(
+    order_id: int,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_staff),
+):
+    return order_service.claim_delivery_order(order_id, current_user, db)
+
+
+@router.post("/{order_id}/complete-delivery", response_model=PedidoResponse)
+def complete_delivery_order(
+    order_id: int,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_staff),
+):
+    return order_service.complete_delivery_order(order_id, current_user, db)
+
+
 @router.put("/{order_id}/status", response_model=PedidoResponse)
 def update_order_status(
     order_id: int,
     status_in: PedidoStatusUpdate,
     db: Session = Depends(get_db),
-    staff: Usuario = Depends(require_staff),
+    admin: Usuario = Depends(require_admin),
 ):
     return order_service.update_order_status(order_id, status_in.estado, db)

@@ -5,8 +5,8 @@ Uso:
 """
 
 from datetime import datetime
-from app.database import engine, Base, SessionLocal
-from app.models import Rol, Permiso, Usuario, Categoria, Producto, Pedido, DetallePedido, Resena, roles_permisos
+from app.database import ensure_schema_updates, SessionLocal
+from app.models import Rol, Permiso, Usuario, Categoria, Producto, Pedido, DetallePedido, Resena, Notificacion, roles_permisos
 from app.security import get_password_hash
 
 def seed_database():
@@ -14,9 +14,9 @@ def seed_database():
     print("Inicializando Base de Datos - Dulce Delicia Repostería")
     print("=" * 65)
 
-    # 1. Crear todas las tablas definidas en los modelos SQLAlchemy
+    # 1. Crear todas las tablas y aplicar actualizaciones de esquema
     print("1. Creando tablas en la base de datos...")
-    Base.metadata.create_all(bind=engine)
+    ensure_schema_updates()
     print("   ✓ Tablas creadas / verificadas exitosamente.")
 
     db = SessionLocal()
@@ -79,7 +79,13 @@ def seed_database():
                     nombre="Carlos", apellido="Mendoza", tipo_documento="CC",
                     numero_documento="1012345678", telefono="3157891234",
                     direccion="Carrera 15 # 32-45", email="empleado@dulcedelicia.com",
-                    password_hash=hashed_pwd, rol_id=2, activo=True
+                    password_hash=hashed_pwd, rol_id=2, subrol="Repostero", activo=True
+                ),
+                Usuario(
+                    nombre="Mateo", apellido="Ríos", tipo_documento="CC",
+                    numero_documento="1023456789", telefono="3164567890",
+                    direccion="Calle 12 # 18-30", email="repartidor@dulcedelicia.com",
+                    password_hash=hashed_pwd, rol_id=2, subrol="Repartidor", activo=True
                 ),
                 Usuario(
                     nombre="Sofía", apellido="Gómez", tipo_documento="CC",

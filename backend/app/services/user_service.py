@@ -64,6 +64,15 @@ def create_user_by_admin(user_in: AdminUsuarioCreate, db: Session) -> Usuario:
     if not rol:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El rol especificado no existe.")
 
+    resolved_subrol = None
+    if user_in.rol_id == 2 or rol.nombre == "Empleado":
+        if not user_in.subrol:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Debes seleccionar un subrol para el empleado (Repostero o Repartidor).",
+            )
+        resolved_subrol = user_in.subrol
+
     nuevo_usuario = Usuario(
         nombre=user_in.nombre.strip(),
         apellido=user_in.apellido.strip(),
@@ -74,6 +83,7 @@ def create_user_by_admin(user_in: AdminUsuarioCreate, db: Session) -> Usuario:
         email=normalized_email,
         password_hash=get_password_hash(user_in.password),
         rol_id=user_in.rol_id,
+        subrol=resolved_subrol,
         activo=user_in.activo,
         fecha_registro=datetime.utcnow(),
     )
@@ -160,6 +170,20 @@ def update_user_by_admin(
         rol = db.query(Rol).filter(Rol.id == update_data["rol_id"], Rol.activo == True).first()
         if not rol:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El rol especificado no existe.")
+        if update_data["rol_id"] != 2 and rol.nombre != "Empleado":
+            update_data["subrol"] = None
+
+    effective_rol_id = update_data.get("rol_id", user.rol_id)
+    if effective_rol_id == 2:
+        effective_subrol = update_data.get("subrol", user.subrol)
+        if "rol_id" in update_data or "subrol" in update_data:
+            if not effective_subrol:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Debes seleccionar un subrol para el empleado (Repostero o Repartidor).",
+                )
+    else:
+        update_data["subrol"] = None
 
     if "password" in update_data:
         raw_password = update_data.pop("password")

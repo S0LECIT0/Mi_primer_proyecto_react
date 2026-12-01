@@ -3,14 +3,14 @@ from datetime import datetime
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.database import engine, Base
-from app.routers import auth, users, products, categories, orders, reviews
+from app.database import ensure_schema_updates
+from app.routers import auth, users, products, categories, orders, reviews, notifications
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Asegurar que las tablas (incluida resenas) existan al iniciar el servidor
-    Base.metadata.create_all(bind=engine)
+    # Asegurar que las tablas y columnas nuevas existan al iniciar el servidor
+    ensure_schema_updates()
     yield
 
 
@@ -40,6 +40,7 @@ app.include_router(categories.router)
 app.include_router(products.router)
 app.include_router(orders.router)
 app.include_router(reviews.router)
+app.include_router(notifications.router)
 
 @app.get("/", tags=["General"])
 def read_root():

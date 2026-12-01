@@ -1,7 +1,19 @@
 from datetime import datetime
 import re
-from typing import Annotated, Optional, List
+from typing import Annotated, Literal, Optional, List
 from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
+
+
+VALID_EMPLOYEE_SUBROLES = ("Repostero", "Repartidor")
+
+
+def validate_subrol(value: Optional[str]) -> Optional[str]:
+    if value is None or value == "":
+        return None
+    cleaned = value.strip()
+    if cleaned not in VALID_EMPLOYEE_SUBROLES:
+        raise ValueError("El subrol del empleado debe ser 'Repostero' o 'Repartidor'.")
+    return cleaned
 
 
 def validate_password(value: str) -> str:
@@ -72,6 +84,7 @@ class UsuarioCreate(UsuarioBase):
 class AdminUsuarioCreate(UsuarioBase):
     password: Password
     rol_id: int = Field(default=3, ge=1)
+    subrol: Annotated[Optional[str], AfterValidator(validate_subrol)] = None
     activo: bool = True
 
 class UsuarioUpdate(BaseModel):
@@ -86,11 +99,13 @@ class UsuarioUpdate(BaseModel):
     email: Optional[EmailStr] = None
     password: Optional[Password] = None
     rol_id: Optional[int] = None
+    subrol: Annotated[Optional[str], AfterValidator(validate_subrol)] = None
     activo: Optional[bool] = None
 
 class UsuarioResponse(UsuarioBase):
     id: int
     rol_id: int
+    subrol: Optional[str] = None
     activo: bool
     fecha_registro: datetime
     ultimo_acceso: Optional[datetime] = None
@@ -193,18 +208,36 @@ class DetallePedidoResponse(BaseModel):
     class Config:
         from_attributes = True
 
+class UsuarioResumen(BaseModel):
+    id: int
+    nombre: str
+    apellido: str
+    email: Optional[str] = None
+    telefono: Optional[str] = None
+    subrol: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
 class PedidoCreate(BaseModel):
+    cliente_id: Optional[int] = None
     metodo_pago: str = Field(default="Transferencia")
-    direccion_entrega: str
+    direccion_entrega: str = Field(..., min_length=3, max_length=255)
     notas: Optional[str] = None
     items: List[DetallePedidoCreate] = Field(..., min_items=1)
 
 class PedidoStatusUpdate(BaseModel):
-    estado: str = Field(..., pattern="^(Pendiente|En Preparacion|Enviado|Entregado|Cancelado)$")
+    estado: str = Field(
+        ...,
+        pattern="^(Pendiente|En Preparacion|Listo en Cocina|En Camino|Completado|Enviado|Entregado|Cancelado)$",
+    )
 
 class PedidoResponse(BaseModel):
     id: int
     usuario_id: int
+    repostero_id: Optional[int] = None
+    repartidor_id: Optional[int] = None
     total: float
     estado: str
     metodo_pago: str
@@ -212,11 +245,35 @@ class PedidoResponse(BaseModel):
     notas: Optional[str] = None
     fecha_pedido: datetime
     fecha_actualizacion: datetime
-    usuario: Optional[UsuarioResponse] = None
+    usuario: Optional[UsuarioResumen] = None
+    repostero: Optional[UsuarioResumen] = None
+    repartidor: Optional[UsuarioResumen] = None
     items: List[DetallePedidoResponse] = []
 
     class Config:
         from_attributes = True
+
+
+# -------------------------------------------------------------
+# Esquemas de Notificaciones
+# -------------------------------------------------------------
+class NotificacionResponse(BaseModel):
+    id: int
+    usuario_id: int
+    pedido_id: Optional[int] = None
+    titulo: str
+    mensaje: str
+    tipo: str
+    leida: bool
+    fecha_creacion: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class NotificacionListResponse(BaseModel):
+    unread_count: int
+    items: List[NotificacionResponse] = []
 
 
 # -------------------------------------------------------------

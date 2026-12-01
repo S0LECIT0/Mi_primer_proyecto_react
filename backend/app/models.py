@@ -51,13 +51,17 @@ class Usuario(Base):
     email = Column(String(150), unique=True, nullable=False, index=True)
     password_hash = Column(String(255), nullable=False)
     rol_id = Column(Integer, ForeignKey("roles.id", ondelete="RESTRICT"), nullable=False, index=True)
+    subrol = Column(String(30), nullable=True, index=True)
     activo = Column(Boolean, default=True, nullable=False)
     fecha_registro = Column(DateTime, default=datetime.utcnow, nullable=False)
     ultimo_acceso = Column(DateTime, nullable=True)
 
     rol = relationship("Rol", back_populates="usuarios")
-    pedidos = relationship("Pedido", back_populates="usuario")
+    pedidos = relationship("Pedido", back_populates="usuario", foreign_keys="Pedido.usuario_id")
+    pedidos_cocina = relationship("Pedido", back_populates="repostero", foreign_keys="Pedido.repostero_id")
+    pedidos_entrega = relationship("Pedido", back_populates="repartidor", foreign_keys="Pedido.repartidor_id")
     resenas = relationship("Resena", back_populates="usuario", cascade="all, delete-orphan")
+    notificaciones = relationship("Notificacion", back_populates="usuario", cascade="all, delete-orphan")
 
 
 class Categoria(Base):
@@ -95,6 +99,8 @@ class Pedido(Base):
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     usuario_id = Column(Integer, ForeignKey("usuarios.id", ondelete="RESTRICT"), nullable=False, index=True)
+    repostero_id = Column(Integer, ForeignKey("usuarios.id", ondelete="SET NULL"), nullable=True, index=True)
+    repartidor_id = Column(Integer, ForeignKey("usuarios.id", ondelete="SET NULL"), nullable=True, index=True)
     total = Column(Numeric(12, 2), default=0.00, nullable=False)
     estado = Column(String(30), default="Pendiente", nullable=False, index=True)
     metodo_pago = Column(String(50), default="Transferencia", nullable=False)
@@ -103,8 +109,11 @@ class Pedido(Base):
     fecha_pedido = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
     fecha_actualizacion = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
-    usuario = relationship("Usuario", back_populates="pedidos")
+    usuario = relationship("Usuario", back_populates="pedidos", foreign_keys=[usuario_id])
+    repostero = relationship("Usuario", back_populates="pedidos_cocina", foreign_keys=[repostero_id])
+    repartidor = relationship("Usuario", back_populates="pedidos_entrega", foreign_keys=[repartidor_id])
     items = relationship("DetallePedido", back_populates="pedido", cascade="all, delete-orphan")
+    notificaciones = relationship("Notificacion", back_populates="pedido", cascade="all, delete-orphan")
 
 
 class DetallePedido(Base):
@@ -131,3 +140,19 @@ class Resena(Base):
     fecha_creacion = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
 
     usuario = relationship("Usuario", back_populates="resenas")
+
+
+class Notificacion(Base):
+    __tablename__ = "notificaciones"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=False, index=True)
+    pedido_id = Column(Integer, ForeignKey("pedidos.id", ondelete="CASCADE"), nullable=True, index=True)
+    titulo = Column(String(120), nullable=False)
+    mensaje = Column(String(300), nullable=False)
+    tipo = Column(String(40), nullable=False, index=True)
+    leida = Column(Boolean, default=False, nullable=False, index=True)
+    fecha_creacion = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+    usuario = relationship("Usuario", back_populates="notificaciones")
+    pedido = relationship("Pedido", back_populates="notificaciones")
