@@ -1,5 +1,17 @@
 import React, { useState } from 'react'
 import { authService } from '../../services/api'
+import FieldMessage from '../FieldMessage'
+import {
+  validatePersonName,
+  validateDocument,
+  validateAddress,
+  validatePhone,
+  validateEmail,
+  validateStrongPassword,
+  validateConfirmPassword,
+  getPasswordChecks,
+  inputBorderClass
+} from '../../utils/validators'
 
 const INITIAL_FORM_DATA = {
   nombre: '',
@@ -16,7 +28,6 @@ const INITIAL_FORM_DATA = {
 
 export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
   const [formData, setFormData] = useState(INITIAL_FORM_DATA)
-
   const [touched, setTouched] = useState({})
   const [showPassword, setShowPassword] = useState(false)
   const [registroExitoso, setRegistroExitoso] = useState(false)
@@ -25,97 +36,45 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
 
   if (!isOpen) return null
 
-  // 1. Validación de Nombre y Apellido:
-  // - Solo letras (incluye tildes y ñ) y espacios intermedios.
-  // - PROHIBIDO números, caracteres especiales y NO puede ser solo espacios en blanco.
-  const regexSoloLetras = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/
-  const contieneNumeros = /[0-9]/
+  // Validaciones en tiempo real (visibles debajo de cada campo)
+  const errors = {
+    nombre: validatePersonName(formData.nombre, 'El nombre'),
+    apellido: validatePersonName(formData.apellido, 'El apellido'),
+    numeroDocumento: validateDocument(formData.numeroDocumento),
+    direccion: validateAddress(formData.direccion, { required: true, minLen: 5 }),
+    telefono: validatePhone(formData.telefono, { required: true }),
+    correo: validateEmail(formData.correo),
+    password: validateStrongPassword(formData.password, {
+      required: true,
+      checkName: true,
+      nombre: formData.nombre,
+      apellido: formData.apellido
+    }),
+    confirmPassword: validateConfirmPassword(formData.password, formData.confirmPassword, {
+      required: true
+    }),
+    aceptaTratamiento: formData.aceptaTratamiento
+      ? ''
+      : 'Debes aceptar la política de tratamiento de datos.'
+  }
 
-  const nombreTrim = formData.nombre.trim()
-  const isNombreValid =
-    nombreTrim.length >= 2 &&
-    regexSoloLetras.test(formData.nombre) &&
-    !contieneNumeros.test(formData.nombre)
+  const pwChecks = getPasswordChecks(formData.password, {
+    nombre: formData.nombre,
+    apellido: formData.apellido
+  })
 
-  const apellidoTrim = formData.apellido.trim()
-  const isApellidoValid =
-    apellidoTrim.length >= 2 &&
-    regexSoloLetras.test(formData.apellido) &&
-    !contieneNumeros.test(formData.apellido)
+  const showField = (field) => Boolean(touched[field] || String(formData[field] || '').length > 0)
 
-  // 2. Validación de Documento:
-  // - No puede ser solo espacios, no caracteres extraños, entre 6 y 15 dígitos/letras
-  const docTrim = formData.numeroDocumento.trim()
-  const isDocValid = /^[0-9a-zA-Z]{6,15}$/.test(docTrim)
-
-  // 3. Validación de Dirección:
-  // - Mínimo 5 caracteres reales tras quitar espacios extremos
-  const direccionTrim = formData.direccion.trim()
-  const isDireccionValid = direccionTrim.length >= 5 && /[a-zA-Z0-9]/.test(direccionTrim)
-
-  // 4. Validación de Teléfono:
-  // - Al menos 7 dígitos numéricos reales, no solo espacios ni símbolos vacíos
-  const digitosTelefono = formData.telefono.replace(/[^0-9]/g, '')
-  const isPhoneValid =
-    digitosTelefono.length >= 7 &&
-    digitosTelefono.length <= 15 &&
-    /^[0-9+ -]+$/.test(formData.telefono.trim())
-
-  // 5. Validación de Correo:
-  // - RegEx estricto de correo electrónico sin espacios intermedios
-  const correoTrim = formData.correo.trim()
-  const isEmailValid = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(correoTrim)
-
-  // 6. Validaciones de Contraseña en tiempo real:
-  const hasNoSpaces = formData.password.length > 0 && !/\s/.test(formData.password)
-  const hasMinLength = formData.password.length >= 8
-  const hasUpperCase = /[A-Z]/.test(formData.password)
-  const hasNumber = /[0-9]/.test(formData.password)
-  const hasSpecialChar = /[*_\-.,]/.test(formData.password)
-
-  // No incluir el nombre ni el apellido en la contraseña
-  const passwordLower = formData.password.toLowerCase()
-  const notContainsName =
-    (!nombreTrim || !passwordLower.includes(nombreTrim.toLowerCase())) &&
-    (!apellidoTrim || !passwordLower.includes(apellidoTrim.toLowerCase()))
-
-  const passwordsMatch =
-    formData.password.length > 0 && formData.password === formData.confirmPassword
-
-  const isPasswordValid =
-    hasNoSpaces &&
-    hasMinLength &&
-    hasUpperCase &&
-    hasNumber &&
-    hasSpecialChar &&
-    notContainsName &&
-    passwordsMatch
-
-  // Validación Integral del Formulario
-  const isFormValid =
-    isNombreValid &&
-    isApellidoValid &&
-    isDocValid &&
-    isDireccionValid &&
-    isPhoneValid &&
-    isEmailValid &&
-    isPasswordValid &&
-    formData.aceptaTratamiento
+  const isFormValid = Object.values(errors).every((err) => err === '')
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target
-    let nextValue = value
-    if (name === 'telefono') {
-      let digitCount = 0
-      nextValue = value.replace(/[0-9]/g, (digit) => {
-        digitCount += 1
-        return digitCount <= 15 ? digit : ''
-      })
-    }
     setFormData((prev) => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : nextValue
+      [name]: type === 'checkbox' ? checked : value
     }))
+    setTouched((prev) => ({ ...prev, [name]: true }))
+    if (serverError) setServerError('')
   }
 
   const handleBlur = (field) => {
@@ -125,18 +84,30 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setServerError('')
+    setTouched({
+      nombre: true,
+      apellido: true,
+      numeroDocumento: true,
+      direccion: true,
+      telefono: true,
+      correo: true,
+      password: true,
+      confirmPassword: true,
+      aceptaTratamiento: true
+    })
+
     if (!isFormValid) return
 
     setLoading(true)
-
+    const correoTrim = formData.correo.trim().toLowerCase()
     const payload = {
-      nombre: nombreTrim,
-      apellido: apellidoTrim,
+      nombre: formData.nombre.trim(),
+      apellido: formData.apellido.trim(),
       tipoDocumento: formData.tipoDocumento,
-      numeroDocumento: docTrim,
-      direccion: direccionTrim,
+      numeroDocumento: formData.numeroDocumento.trim(),
+      direccion: formData.direccion.trim(),
       telefono: formData.telefono.trim(),
-      correo: correoTrim.toLowerCase(),
+      correo: correoTrim,
       password: formData.password
     }
 
@@ -153,18 +124,17 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
       setRegistroExitoso(false)
       setFormData(INITIAL_FORM_DATA)
       setTouched({})
-      onSuccessRegister?.(correoTrim.toLowerCase())
+      onSuccessRegister?.(correoTrim)
       onClose()
     }, 1500)
   }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-logo-brown/60 backdrop-blur-sm overflow-y-auto animate-fadeIn">
-      <div 
+      <div
         className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-logo-pink/30 overflow-hidden my-6 transition-all"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Cabecera del Modal */}
         <div className="relative bg-gradient-to-r from-logo-cream via-white to-logo-pinkLight/40 p-5 sm:p-6 border-b border-logo-pink/20 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span className="text-3xl">🧁</span>
@@ -188,7 +158,6 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
           </button>
         </div>
 
-        {/* Notificación de error del servidor */}
         {serverError && (
           <div className="mx-6 mt-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-3 animate-fadeIn">
             <span className="text-xl">⚠️</span>
@@ -199,7 +168,6 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
           </div>
         )}
 
-        {/* Notificación de éxito */}
         {registroExitoso && (
           <div className="mx-6 mt-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-3 animate-fadeIn">
             <span className="text-2xl">🎉</span>
@@ -210,15 +178,10 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
           </div>
         )}
 
-        {/* Formulario */}
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
-          
-          {/* Fila 1: Nombre y Apellido (Sin números ni solo espacios) */}
+        <form noValidate onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-logo-brown mb-1">
-                Nombre *
-              </label>
+              <label className="block text-xs font-semibold text-logo-brown mb-1">Nombre *</label>
               <input
                 type="text"
                 name="nombre"
@@ -226,30 +189,16 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
                 onChange={handleChange}
                 onBlur={() => handleBlur('nombre')}
                 placeholder="Ej. Valentina"
-                required
-                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
-                  touched.nombre
-                    ? isNombreValid
-                      ? 'border-emerald-400 bg-emerald-50/30'
-                      : 'border-rose-400 bg-rose-50/30'
-                    : 'border-logo-pink/30 focus:border-logo-pink'
-                }`}
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                  showField('nombre'),
+                  errors.nombre
+                )}`}
               />
-              {touched.nombre && !isNombreValid && (
-                <p className="text-[11px] text-rose-500 mt-0.5">
-                  {contieneNumeros.test(formData.nombre)
-                    ? '⚠️ El nombre NO puede contener números.'
-                    : nombreTrim.length === 0
-                    ? '⚠️ El campo no puede ser solo espacios en blanco.'
-                    : '⚠️ Solo se permiten letras (mínimo 2 caracteres).'}
-                </p>
-              )}
+              <FieldMessage show={showField('nombre')} error={errors.nombre} successText="Nombre válido" />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-logo-brown mb-1">
-                Apellido *
-              </label>
+              <label className="block text-xs font-semibold text-logo-brown mb-1">Apellido *</label>
               <input
                 type="text"
                 name="apellido"
@@ -257,33 +206,18 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
                 onChange={handleChange}
                 onBlur={() => handleBlur('apellido')}
                 placeholder="Ej. Restrepo"
-                required
-                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
-                  touched.apellido
-                    ? isApellidoValid
-                      ? 'border-emerald-400 bg-emerald-50/30'
-                      : 'border-rose-400 bg-rose-50/30'
-                    : 'border-logo-pink/30 focus:border-logo-pink'
-                }`}
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                  showField('apellido'),
+                  errors.apellido
+                )}`}
               />
-              {touched.apellido && !isApellidoValid && (
-                <p className="text-[11px] text-rose-500 mt-0.5">
-                  {contieneNumeros.test(formData.apellido)
-                    ? '⚠️ El apellido NO puede contener números.'
-                    : apellidoTrim.length === 0
-                    ? '⚠️ El campo no puede ser solo espacios en blanco.'
-                    : '⚠️ Solo se permiten letras (mínimo 2 caracteres).'}
-                </p>
-              )}
+              <FieldMessage show={showField('apellido')} error={errors.apellido} successText="Apellido válido" />
             </div>
           </div>
 
-          {/* Fila 2: Tipo y Número de Documento */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
             <div className="sm:col-span-5">
-              <label className="block text-xs font-semibold text-logo-brown mb-1">
-                Tipo de Documento *
-              </label>
+              <label className="block text-xs font-semibold text-logo-brown mb-1">Tipo de Documento *</label>
               <select
                 name="tipoDocumento"
                 value={formData.tipoDocumento}
@@ -298,42 +232,31 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
             </div>
 
             <div className="sm:col-span-7">
-              <label className="block text-xs font-semibold text-logo-brown mb-1">
-                Número de Documento *
-              </label>
+              <label className="block text-xs font-semibold text-logo-brown mb-1">Número de Documento *</label>
               <input
                 type="text"
+                inputMode="numeric"
                 name="numeroDocumento"
                 value={formData.numeroDocumento}
                 onChange={handleChange}
                 onBlur={() => handleBlur('numeroDocumento')}
                 placeholder="Ej. 1020304050"
-                maxLength={15}
-                required
-                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
-                  touched.numeroDocumento
-                    ? isDocValid
-                      ? 'border-emerald-400 bg-emerald-50/30'
-                      : 'border-rose-400 bg-rose-50/30'
-                    : 'border-logo-pink/30 focus:border-logo-pink'
-                }`}
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                  showField('numeroDocumento'),
+                  errors.numeroDocumento
+                )}`}
               />
-              {touched.numeroDocumento && !isDocValid && (
-                <p className="text-[11px] text-rose-500 mt-0.5">
-                  {docTrim.length === 0
-                    ? '⚠️ No puede estar vacío ni contener solo espacios.'
-                    : '⚠️ Debe contener entre 6 y 15 dígitos alfanuméricos sin espacios.'}
-                </p>
-              )}
+              <FieldMessage
+                show={showField('numeroDocumento')}
+                error={errors.numeroDocumento}
+                successText="Documento válido"
+              />
             </div>
           </div>
 
-          {/* Fila 3: Dirección y Teléfono */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-logo-brown mb-1">
-                Dirección de Domicilio *
-              </label>
+              <label className="block text-xs font-semibold text-logo-brown mb-1">Dirección de Domicilio *</label>
               <input
                 type="text"
                 name="direccion"
@@ -341,56 +264,37 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
                 onChange={handleChange}
                 onBlur={() => handleBlur('direccion')}
                 placeholder="Calle 10 # 43 - 20, Apto 301"
-                required
-                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
-                  touched.direccion
-                    ? isDireccionValid
-                      ? 'border-emerald-400 bg-emerald-50/30'
-                      : 'border-rose-400 bg-rose-50/30'
-                    : 'border-logo-pink/30 focus:border-logo-pink'
-                }`}
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                  showField('direccion'),
+                  errors.direccion
+                )}`}
               />
-              {touched.direccion && !isDireccionValid && (
-                <p className="text-[11px] text-rose-500 mt-0.5">
-                  {direccionTrim.length === 0
-                    ? '⚠️ No puede estar vacía ni contener solo espacios.'
-                    : '⚠️ Ingresa una dirección válida (mínimo 5 caracteres).'}
-                </p>
-              )}
+              <FieldMessage
+                show={showField('direccion')}
+                error={errors.direccion}
+                successText="Dirección válida"
+              />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-logo-brown mb-1">
-                Teléfono de Contacto *
-              </label>
+              <label className="block text-xs font-semibold text-logo-brown mb-1">Teléfono de Contacto *</label>
               <input
                 type="tel"
+                inputMode="numeric"
                 name="telefono"
                 value={formData.telefono}
                 onChange={handleChange}
                 onBlur={() => handleBlur('telefono')}
-                placeholder="+57 300 123 4567"
-                maxLength={25}
-                required
-                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
-                  touched.telefono
-                    ? isPhoneValid
-                      ? 'border-emerald-400 bg-emerald-50/30'
-                      : 'border-rose-400 bg-rose-50/30'
-                    : 'border-logo-pink/30 focus:border-logo-pink'
-                }`}
+                placeholder="3001234567"
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                  showField('telefono'),
+                  errors.telefono
+                )}`}
               />
-              {touched.telefono && !isPhoneValid && (
-                <p className="text-[11px] text-rose-500 mt-0.5">
-                  {digitosTelefono.length === 0
-                    ? '⚠️ El teléfono no puede contener solo espacios.'
-                    : '⚠️ Ingresa un número telefónico válido (mínimo 7 dígitos).'}
-                </p>
-              )}
+              <FieldMessage show={showField('telefono')} error={errors.telefono} successText="Teléfono válido" />
             </div>
           </div>
 
-          {/* Fila 4: Correo Electrónico */}
           <div>
             <label className="block text-xs font-semibold text-logo-brown mb-1">
               Correo Electrónico (será tu usuario) *
@@ -402,31 +306,18 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
               onChange={handleChange}
               onBlur={() => handleBlur('correo')}
               placeholder="tuemail@ejemplo.com"
-              required
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
-                touched.correo
-                  ? isEmailValid
-                    ? 'border-emerald-400 bg-emerald-50/30'
-                    : 'border-rose-400 bg-rose-50/30'
-                  : 'border-logo-pink/30 focus:border-logo-pink'
-              }`}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                showField('correo'),
+                errors.correo
+              )}`}
             />
-            {touched.correo && !isEmailValid && (
-              <p className="text-[11px] text-rose-500 mt-0.5">
-                {correoTrim.length === 0
-                  ? '⚠️ El correo no puede estar en blanco ni contener solo espacios.'
-                  : '⚠️ Por favor introduce un correo electrónico válido (ej. usuario@gmail.com).'}
-              </p>
-            )}
+            <FieldMessage show={showField('correo')} error={errors.correo} successText="Correo válido" />
           </div>
 
-          {/* Fila 5: Contraseña y Confirmación */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-semibold text-logo-brown">
-                  Contraseña *
-                </label>
+                <label className="block text-xs font-semibold text-logo-brown">Contraseña *</label>
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
@@ -442,21 +333,20 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
                 onChange={handleChange}
                 onBlur={() => handleBlur('password')}
                 placeholder="Mínimo 8 caracteres"
-                required
-                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
-                  touched.password
-                    ? isPasswordValid
-                      ? 'border-emerald-400 bg-emerald-50/30'
-                      : 'border-amber-400 bg-amber-50/20'
-                    : 'border-logo-pink/30 focus:border-logo-pink'
-                }`}
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                  showField('password'),
+                  errors.password
+                )}`}
+              />
+              <FieldMessage
+                show={showField('password')}
+                error={errors.password}
+                successText="Contraseña segura"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-logo-brown mb-1">
-                Confirmar Contraseña *
-              </label>
+              <label className="block text-xs font-semibold text-logo-brown mb-1">Confirmar Contraseña *</label>
               <input
                 type={showPassword ? 'text' : 'password'}
                 name="confirmPassword"
@@ -464,52 +354,48 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
                 onChange={handleChange}
                 onBlur={() => handleBlur('confirmPassword')}
                 placeholder="Repite la contraseña"
-                required
-                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
-                  formData.confirmPassword
-                    ? passwordsMatch
-                      ? 'border-emerald-400 bg-emerald-50/30'
-                      : 'border-rose-400 bg-rose-50/30'
-                    : 'border-logo-pink/30 focus:border-logo-pink'
-                }`}
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                  showField('confirmPassword'),
+                  errors.confirmPassword
+                )}`}
               />
-              {formData.confirmPassword && !passwordsMatch && (
-                <p className="text-[11px] text-rose-500 mt-0.5">⚠️ Las contraseñas no coinciden.</p>
-              )}
+              <FieldMessage
+                show={showField('confirmPassword')}
+                error={errors.confirmPassword}
+                successText="Las contraseñas coinciden"
+              />
             </div>
           </div>
 
-          {/* Checklist de Requisitos de Seguridad de Contraseña */}
           <div className="p-3.5 rounded-2xl bg-logo-cream/70 border border-logo-pink/20 space-y-1.5 text-xs">
             <span className="font-semibold text-logo-brown block mb-1">
               Requisitos de seguridad de la contraseña:
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-              <span className={`flex items-center gap-1.5 ${hasMinLength ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
-                {hasMinLength ? '✓' : '○'} Mínimo 8 caracteres
+              <span className={`flex items-center gap-1.5 ${pwChecks.hasMinLength ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
+                {pwChecks.hasMinLength ? '✓' : '○'} Mínimo 8 caracteres
               </span>
-              <span className={`flex items-center gap-1.5 ${hasNoSpaces && formData.password.length > 0 ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
-                {hasNoSpaces && formData.password.length > 0 ? '✓' : '○'} Sin espacios en blanco
+              <span className={`flex items-center gap-1.5 ${pwChecks.hasNoSpaces ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
+                {pwChecks.hasNoSpaces ? '✓' : '○'} Sin espacios en blanco
               </span>
-              <span className={`flex items-center gap-1.5 ${hasUpperCase ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
-                {hasUpperCase ? '✓' : '○'} Al menos 1 mayúscula
+              <span className={`flex items-center gap-1.5 ${pwChecks.hasUpperCase ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
+                {pwChecks.hasUpperCase ? '✓' : '○'} Al menos 1 mayúscula
               </span>
-              <span className={`flex items-center gap-1.5 ${hasNumber ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
-                {hasNumber ? '✓' : '○'} Al menos 1 número
+              <span className={`flex items-center gap-1.5 ${pwChecks.hasNumber ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
+                {pwChecks.hasNumber ? '✓' : '○'} Al menos 1 número
               </span>
-              <span className={`flex items-center gap-1.5 ${hasSpecialChar ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
-                {hasSpecialChar ? '✓' : '○'} Al menos 1 carácter especial (* _ - . ,)
+              <span className={`flex items-center gap-1.5 ${pwChecks.hasSpecialChar ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
+                {pwChecks.hasSpecialChar ? '✓' : '○'} Al menos 1 carácter especial (* _ - . ,)
               </span>
-              <span className={`flex items-center gap-1.5 sm:col-span-2 ${notContainsName && formData.password.length > 0 ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
-                {notContainsName && formData.password.length > 0 ? '✓' : '○'} No incluye tu nombre ni apellido
+              <span className={`flex items-center gap-1.5 sm:col-span-2 ${pwChecks.notContainsName && formData.password.length > 0 ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
+                {pwChecks.notContainsName && formData.password.length > 0 ? '✓' : '○'} No incluye tu nombre ni apellido
               </span>
-              <span className={`flex items-center gap-1.5 sm:col-span-2 ${passwordsMatch ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
-                {passwordsMatch ? '✓' : '○'} Coincide con la confirmación
+              <span className={`flex items-center gap-1.5 sm:col-span-2 ${!errors.confirmPassword && formData.confirmPassword.length > 0 ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
+                {!errors.confirmPassword && formData.confirmPassword.length > 0 ? '✓' : '○'} Coincide con la confirmación
               </span>
             </div>
           </div>
 
-          {/* Casilla de Tratamiento de Datos */}
           <div className="pt-2">
             <label className="flex items-start gap-2.5 cursor-pointer text-xs text-logo-brownLight">
               <input
@@ -517,16 +403,15 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
                 name="aceptaTratamiento"
                 checked={formData.aceptaTratamiento}
                 onChange={handleChange}
-                required
                 className="mt-0.5 rounded text-logo-pink focus:ring-logo-pink"
               />
               <span>
                 Acepto la política obligatoria de tratamiento de datos personales para la gestión de mis pedidos y cuenta de cliente en Dulce Delicia.
               </span>
             </label>
+            <FieldMessage show={Boolean(touched.aceptaTratamiento)} error={errors.aceptaTratamiento} />
           </div>
 
-          {/* Botones de Acción */}
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-end gap-3 border-t border-logo-pink/20">
             <button
               type="button"
@@ -537,17 +422,16 @@ export default function RegisterModal({ isOpen, onClose, onSuccessRegister }) {
             </button>
             <button
               type="submit"
-              disabled={!isFormValid || registroExitoso || loading}
+              disabled={registroExitoso || loading}
               className={`w-full sm:w-auto px-7 py-2.5 rounded-full text-white text-xs sm:text-sm font-semibold shadow-md transition-all ${
                 isFormValid && !loading
                   ? 'bg-logo-pink hover:bg-logo-pinkHover hover:shadow-lg transform hover:-translate-y-0.5 cursor-pointer'
-                  : 'bg-gray-300 cursor-not-allowed'
+                  : 'bg-logo-pink/70 hover:bg-logo-pink cursor-pointer'
               }`}
             >
               {loading ? 'Creando cuenta...' : 'Crear cuenta'}
             </button>
           </div>
-
         </form>
       </div>
     </div>

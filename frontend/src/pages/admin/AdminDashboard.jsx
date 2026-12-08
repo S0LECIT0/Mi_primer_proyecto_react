@@ -48,7 +48,7 @@ export default function AdminDashboard() {
 
       const activeProducts = products.filter((p) => p.activo).length
       const pendingOrders = orders.filter((o) =>
-        o.estado === 'Pendiente' || o.estado === 'En Preparacion'
+        ['Pendiente', 'En Preparacion', 'Listo en Cocina', 'En Camino'].includes(o.estado)
       ).length
       const totalSales = orders
         .filter((o) => o.estado !== 'Cancelado')
@@ -100,7 +100,13 @@ export default function AdminDashboard() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            to="/admin/pedidos"
+            className="px-4 py-2.5 rounded-full bg-logo-brown hover:bg-logo-brownLight text-white text-xs sm:text-sm font-semibold shadow-sm transition-all"
+          >
+            📦 Pedidos y Cocina
+          </Link>
           <Link
             to="/admin/productos"
             className="px-4 py-2.5 rounded-full bg-logo-pink hover:bg-logo-pinkHover text-white text-xs sm:text-sm font-semibold shadow-sm transition-all"
@@ -160,7 +166,10 @@ export default function AdminDashboard() {
         </div>
 
         {/* KPI 3: Pedidos Realizados */}
-        <div className="bg-white p-6 rounded-3xl border border-logo-pink/20 shadow-sm flex items-center gap-4">
+        <Link
+          to="/admin/pedidos"
+          className="bg-white p-6 rounded-3xl border border-logo-pink/20 shadow-sm flex items-center gap-4 hover:shadow-md hover:border-logo-pink transition-all"
+        >
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl shrink-0">
             📦
           </div>
@@ -170,10 +179,10 @@ export default function AdminDashboard() {
               {loading ? '...' : metrics.orderCount}
             </h3>
             <span className="text-[11px] text-amber-600 font-medium">
-              {metrics.pendingOrders} pendientes / en cocina
+              {metrics.pendingOrders} activos / en proceso →
             </span>
           </div>
-        </div>
+        </Link>
 
         {/* KPI 4: Ventas Totales */}
         <div className="bg-white p-6 rounded-3xl border border-logo-pink/20 shadow-sm flex items-center gap-4">
@@ -195,6 +204,24 @@ export default function AdminDashboard() {
 
       {/* Módulos de Acceso Rápido */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <div className="bg-white p-6 sm:p-7 rounded-3xl border border-logo-pink/20 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-display text-lg font-bold text-logo-brown flex items-center gap-2">
+              <span>📦</span> Pedidos, Cocina y Reparto
+            </h3>
+            <Link to="/admin/pedidos" className="text-xs text-logo-pinkHover hover:underline font-semibold">
+              Ir a pedidos →
+            </Link>
+          </div>
+          <p className="text-xs sm:text-sm text-gray-600 font-light mb-4">
+            Registra pedidos pendientes, permite que los Reposteros tomen órdenes en cocina y que los Repartidores las entreguen hasta completar.
+          </p>
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-1 rounded-lg text-xs bg-amber-50 text-amber-700 font-medium">Reposteros</span>
+            <span className="px-2.5 py-1 rounded-lg text-xs bg-cyan-50 text-cyan-700 font-medium">Repartidores</span>
+          </div>
+        </div>
 
         {isAdmin && (
           <div className="bg-white p-6 sm:p-7 rounded-3xl border border-logo-pink/20 shadow-sm">

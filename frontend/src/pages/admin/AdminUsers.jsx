@@ -2,7 +2,17 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import ConfirmModal from '../../components/admin/ConfirmModal'
 import ToastAlert from '../../components/admin/ToastAlert'
+import FieldMessage from '../../components/FieldMessage'
 import { userService } from '../../services/api'
+import {
+  validatePersonName,
+  validateEmail,
+  validateDocument,
+  validatePhone,
+  validateAddress,
+  validateStrongPassword,
+  inputBorderClass
+} from '../../utils/validators'
 
 function mapApiUser(u) {
   return {
@@ -16,6 +26,7 @@ function mapApiUser(u) {
     numeroDocumento: u.numero_documento,
     rol_id: u.rol_id,
     rol: u.rol?.nombre || (u.rol_id === 1 ? 'Administrador' : u.rol_id === 2 ? 'Empleado' : 'Cliente'),
+    subrol: u.subrol || '',
     activo: u.activo,
     estado: u.activo ? 'Activo' : 'Inactivo',
     fechaRegistro: u.fecha_registro ? u.fecha_registro.split('T')[0] : ''
@@ -40,6 +51,8 @@ export default function AdminUsers() {
   const [isEditing, setIsEditing] = useState(false)
   const [selectedUser, setSelectedUser] = useState(null)
   const [modalError, setModalError] = useState('')
+  const [touched, setTouched] = useState({})
+  const [showPassword, setShowPassword] = useState(false)
 
   // Modal de Confirmación de Eliminación
   const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false)
@@ -59,8 +72,37 @@ export default function AdminUsers() {
     numeroDocumento: '',
     password: '',
     rol_id: 3,
+    subrol: 'Repostero',
     estado: 'Activo'
   })
+
+  // Validaciones en tiempo real del modal
+  const fieldErrors = {
+    nombre: validatePersonName(formData.nombre, 'El nombre'),
+    apellido: validatePersonName(formData.apellido, 'El apellido'),
+    correo: validateEmail(formData.correo),
+    numeroDocumento: validateDocument(formData.numeroDocumento),
+    telefono: validatePhone(formData.telefono, { required: false }),
+    direccion: validateAddress(formData.direccion, { required: false, minLen: 5 }),
+    password: validateStrongPassword(formData.password, { required: !isEditing }),
+    subrol:
+      Number(formData.rol_id) === 2 && !formData.subrol
+        ? 'Debes seleccionar un subrol para el empleado.'
+        : ''
+  }
+
+  const showField = (field) => {
+    if (field === 'password' && isEditing && !formData.password && !touched.password) {
+      return false
+    }
+    return Boolean(touched[field] || String(formData[field] || '').length > 0)
+  }
+
+  const updateFormField = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+    setTouched((prev) => ({ ...prev, [field]: true }))
+    if (modalError) setModalError('')
+  }
 
   const loadData = useCallback(async () => {
     if (!isAdmin) {
@@ -119,6 +161,8 @@ export default function AdminUsers() {
     setIsEditing(false)
     setSelectedUser(null)
     setModalError('')
+    setTouched({})
+    setShowPassword(false)
     setFormData({
       nombre: '',
       apellido: '',
@@ -129,6 +173,7 @@ export default function AdminUsers() {
       numeroDocumento: '',
       password: '',
       rol_id: 3,
+      subrol: 'Repostero',
       estado: 'Activo'
     })
     setIsModalOpen(true)
@@ -139,6 +184,8 @@ export default function AdminUsers() {
     setIsEditing(true)
     setSelectedUser(user)
     setModalError('')
+    setTouched({})
+    setShowPassword(false)
     setFormData({
       nombre: user.nombre,
       apellido: user.apellido,
@@ -149,6 +196,7 @@ export default function AdminUsers() {
       numeroDocumento: user.numeroDocumento,
       password: '',
       rol_id: user.rol_id,
+      subrol: user.subrol || 'Repostero',
       estado: user.estado
     })
     setIsModalOpen(true)
@@ -158,6 +206,16 @@ export default function AdminUsers() {
   const handleSaveUser = async (e) => {
     e.preventDefault()
     setModalError('')
+    setTouched({
+      nombre: true,
+      apellido: true,
+      correo: true,
+      numeroDocumento: true,
+      telefono: true,
+      direccion: true,
+      password: true,
+      subrol: true
+    })
 
     const nombreTrim = formData.nombre.trim()
     const apellidoTrim = formData.apellido.trim()
@@ -169,38 +227,18 @@ export default function AdminUsers() {
       setToast({ message: msg, type: 'error' })
     }
 
-    if (!nombreTrim || !apellidoTrim || !correoTrim || !docTrim) {
-      showValidationError('Todos los campos marcados son obligatorios.')
-      return
-    }
+    const firstFieldError =
+      fieldErrors.nombre ||
+      fieldErrors.apellido ||
+      fieldErrors.correo ||
+      fieldErrors.numeroDocumento ||
+      fieldErrors.telefono ||
+      fieldErrors.direccion ||
+      fieldErrors.password ||
+      fieldErrors.subrol
 
-    if (nombreTrim.length < 2 || apellidoTrim.length < 2) {
-      showValidationError('El nombre y apellido deben tener al menos 2 caracteres.')
-      return
-    }
-
-    if (/[0-9]/.test(nombreTrim) || /[0-9]/.test(apellidoTrim)) {
-      showValidationError('El nombre y apellido no pueden contener números.')
-      return
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoTrim)) {
-      showValidationError('El formato de correo no es válido.')
-      return
-    }
-
-    if (docTrim.length < 5) {
-      showValidationError('El número de documento debe tener al menos 5 caracteres.')
-      return
-    }
-
-    if (!isEditing && formData.password.length < 8) {
-      showValidationError('La contraseña debe tener al menos 8 caracteres.')
-      return
-    }
-
-    if (isEditing && formData.password && formData.password.length < 8) {
-      showValidationError('Si cambias la contraseña, debe tener al menos 8 caracteres.')
+    if (firstFieldError) {
+      showValidationError(firstFieldError)
       return
     }
 
@@ -231,6 +269,13 @@ export default function AdminUsers() {
         return
       }
 
+      const isEmpleado = Number(formData.rol_id) === 2
+      if (isEmpleado && !formData.subrol) {
+        showValidationError('Debes seleccionar un subrol para el empleado (Repostero o Repartidor).')
+        setSaving(false)
+        return
+      }
+
       const payload = {
         nombre: nombreTrim,
         apellido: apellidoTrim,
@@ -240,6 +285,7 @@ export default function AdminUsers() {
         tipo_documento: formData.tipoDocumento,
         numero_documento: docTrim,
         rol_id: Number(formData.rol_id),
+        subrol: isEmpleado ? formData.subrol : null,
         activo: formData.estado === 'Activo'
       }
       if (formData.password) {
@@ -258,6 +304,13 @@ export default function AdminUsers() {
       setUsers((prev) => prev.map((u) => (u.id === selectedUser.id ? mapped : u)))
       setToast({ message: `Usuario ${mapped.nombre} actualizado en base de datos.`, type: 'success' })
     } else {
+      const isEmpleado = Number(formData.rol_id) === 2
+      if (isEmpleado && !formData.subrol) {
+        showValidationError('Debes seleccionar un subrol para el empleado (Repostero o Repartidor).')
+        setSaving(false)
+        return
+      }
+
       const payload = {
         nombre: nombreTrim,
         apellido: apellidoTrim,
@@ -268,6 +321,7 @@ export default function AdminUsers() {
         numero_documento: docTrim,
         password: formData.password,
         rol_id: Number(formData.rol_id),
+        subrol: isEmpleado ? formData.subrol : null,
         activo: formData.estado === 'Activo'
       }
 
@@ -507,15 +561,28 @@ export default function AdminUsers() {
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-                        u.rol === 'Administrador'
-                          ? 'bg-purple-100 text-purple-700'
-                          : u.rol === 'Empleado'
-                          ? 'bg-blue-100 text-blue-700'
-                          : 'bg-emerald-100 text-emerald-700'
-                      }`}>
-                        {u.rol}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                          u.rol === 'Administrador'
+                            ? 'bg-purple-100 text-purple-700'
+                            : u.rol === 'Empleado'
+                            ? 'bg-blue-100 text-blue-700'
+                            : 'bg-emerald-100 text-emerald-700'
+                        }`}>
+                          {u.rol}
+                        </span>
+                        {u.rol === 'Empleado' && (
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            u.subrol === 'Repostero'
+                              ? 'bg-amber-100 text-amber-800'
+                              : u.subrol === 'Repartidor'
+                              ? 'bg-cyan-100 text-cyan-800'
+                              : 'bg-rose-100 text-rose-700'
+                          }`}>
+                            {u.subrol === 'Repostero' ? '🧁 Repostero' : u.subrol === 'Repartidor' ? '🛵 Repartidor' : '⚠️ Sin subrol'}
+                          </span>
+                        )}
+                      </div>
                     </td>
 
                     <td className="py-3.5 px-4">
@@ -625,22 +692,30 @@ export default function AdminUsers() {
                   <input
                     type="text"
                     value={formData.nombre}
-                    onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-                    required
+                    onChange={(e) => updateFormField('nombre', e.target.value)}
+                    onBlur={() => setTouched((prev) => ({ ...prev, nombre: true }))}
                     placeholder="Solo letras"
-                    className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+                    className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                      showField('nombre'),
+                      fieldErrors.nombre
+                    )}`}
                   />
+                  <FieldMessage show={showField('nombre')} error={fieldErrors.nombre} successText="Válido" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-logo-brown mb-1">Apellido *</label>
                   <input
                     type="text"
                     value={formData.apellido}
-                    onChange={(e) => setFormData({ ...formData, apellido: e.target.value })}
-                    required
+                    onChange={(e) => updateFormField('apellido', e.target.value)}
+                    onBlur={() => setTouched((prev) => ({ ...prev, apellido: true }))}
                     placeholder="Solo letras"
-                    className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+                    className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                      showField('apellido'),
+                      fieldErrors.apellido
+                    )}`}
                   />
+                  <FieldMessage show={showField('apellido')} error={fieldErrors.apellido} successText="Válido" />
                 </div>
               </div>
 
@@ -649,11 +724,15 @@ export default function AdminUsers() {
                 <input
                   type="email"
                   value={formData.correo}
-                  onChange={(e) => setFormData({ ...formData, correo: e.target.value })}
-                  required
+                  onChange={(e) => updateFormField('correo', e.target.value)}
+                  onBlur={() => setTouched((prev) => ({ ...prev, correo: true }))}
                   placeholder="usuario@ejemplo.com"
-                  className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+                  className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                    showField('correo'),
+                    fieldErrors.correo
+                  )}`}
                 />
+                <FieldMessage show={showField('correo')} error={fieldErrors.correo} successText="Correo válido" />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -661,7 +740,7 @@ export default function AdminUsers() {
                   <label className="block text-xs font-semibold text-logo-brown mb-1">Tipo Documento</label>
                   <select
                     value={formData.tipoDocumento}
-                    onChange={(e) => setFormData({ ...formData, tipoDocumento: e.target.value })}
+                    onChange={(e) => updateFormField('tipoDocumento', e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs bg-white outline-none focus:border-logo-pink"
                   >
                     <option value="CC">C.C.</option>
@@ -674,11 +753,20 @@ export default function AdminUsers() {
                   <label className="block text-xs font-semibold text-logo-brown mb-1">No. Documento *</label>
                   <input
                     type="text"
+                    inputMode="numeric"
                     value={formData.numeroDocumento}
-                    onChange={(e) => setFormData({ ...formData, numeroDocumento: e.target.value })}
-                    required
-                    placeholder="10203040"
-                    className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+                    onChange={(e) => updateFormField('numeroDocumento', e.target.value)}
+                    onBlur={() => setTouched((prev) => ({ ...prev, numeroDocumento: true }))}
+                    placeholder="Ej. 1020304050"
+                    className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                      showField('numeroDocumento'),
+                      fieldErrors.numeroDocumento
+                    )}`}
+                  />
+                  <FieldMessage
+                    show={showField('numeroDocumento')}
+                    error={fieldErrors.numeroDocumento}
+                    successText="Documento válido"
                   />
                 </div>
               </div>
@@ -687,11 +775,21 @@ export default function AdminUsers() {
                 <div>
                   <label className="block text-xs font-semibold text-logo-brown mb-1">Teléfono</label>
                   <input
-                    type="text"
+                    type="tel"
+                    inputMode="numeric"
                     value={formData.telefono}
-                    onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
-                    placeholder="300 123 4567"
-                    className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+                    onChange={(e) => updateFormField('telefono', e.target.value)}
+                    onBlur={() => setTouched((prev) => ({ ...prev, telefono: true }))}
+                    placeholder="3001234567"
+                    className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                      showField('telefono') && formData.telefono.trim().length > 0,
+                      fieldErrors.telefono
+                    )}`}
+                  />
+                  <FieldMessage
+                    show={showField('telefono') && formData.telefono.trim().length > 0}
+                    error={fieldErrors.telefono}
+                    successText="Teléfono válido"
                   />
                 </div>
                 <div>
@@ -699,24 +797,50 @@ export default function AdminUsers() {
                   <input
                     type="text"
                     value={formData.direccion}
-                    onChange={(e) => setFormData({ ...formData, direccion: e.target.value })}
+                    onChange={(e) => updateFormField('direccion', e.target.value)}
+                    onBlur={() => setTouched((prev) => ({ ...prev, direccion: true }))}
                     placeholder="Calle 10 # 20-30"
-                    className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+                    className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                      showField('direccion') && formData.direccion.trim().length > 0,
+                      fieldErrors.direccion
+                    )}`}
+                  />
+                  <FieldMessage
+                    show={showField('direccion') && formData.direccion.trim().length > 0}
+                    error={fieldErrors.direccion}
+                    successText="Dirección válida"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-logo-brown mb-1">
-                  {isEditing ? 'Nueva Contraseña (opcional, mín. 8 caracteres)' : 'Contraseña * (mín. 8 caracteres)'}
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-logo-brown">
+                    {isEditing ? 'Nueva Contraseña (opcional, mín. 8 caracteres)' : 'Contraseña * (mín. 8 caracteres)'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="text-[11px] text-logo-pinkHover hover:underline font-medium"
+                  >
+                    {showPassword ? 'Ocultar' : 'Mostrar'}
+                  </button>
+                </div>
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  required={!isEditing}
-                  placeholder={isEditing ? 'Dejar vacío para conservar actual' : 'Mínimo 8 caracteres'}
-                  className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+                  onChange={(e) => updateFormField('password', e.target.value)}
+                  onBlur={() => setTouched((prev) => ({ ...prev, password: true }))}
+                  placeholder={isEditing ? 'Dejar vacío para conservar actual' : 'Ej. Dulce2026*'}
+                  className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                    showField('password'),
+                    fieldErrors.password
+                  )}`}
+                />
+                <FieldMessage
+                  show={showField('password')}
+                  error={fieldErrors.password}
+                  successText={formData.password ? 'Contraseña segura' : ''}
                 />
               </div>
 
@@ -735,7 +859,14 @@ export default function AdminUsers() {
                         <select
                           value={formData.rol_id}
                           disabled={lockAdminRoleAndStatus}
-                          onChange={(e) => setFormData({ ...formData, rol_id: Number(e.target.value) })}
+                          onChange={(e) => {
+                            const nextRolId = Number(e.target.value)
+                            setFormData({
+                              ...formData,
+                              rol_id: nextRolId,
+                              subrol: nextRolId === 2 ? (formData.subrol || 'Repostero') : ''
+                            })
+                          }}
                           className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs bg-white outline-none focus:border-logo-pink font-semibold disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
                         >
                           {availableRoles.map((r) => (
@@ -756,6 +887,21 @@ export default function AdminUsers() {
                         </select>
                       </div>
                     </div>
+                    {Number(formData.rol_id) === 2 && (
+                      <div className="p-3 rounded-2xl bg-logo-cream/70 border border-logo-pink/25">
+                        <label className="block text-xs font-semibold text-logo-brown mb-1">
+                          Subrol del Empleado *
+                        </label>
+                        <select
+                          value={formData.subrol || 'Repostero'}
+                          onChange={(e) => setFormData({ ...formData, subrol: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs bg-white outline-none focus:border-logo-pink font-semibold"
+                        >
+                          <option value="Repostero">🧁 Repostero (Toma y prepara pedidos en cocina)</option>
+                          <option value="Repartidor">🛵 Repartidor (Recoge pedidos listos y entrega)</option>
+                        </select>
+                      </div>
+                    )}
                     {lockAdminRoleAndStatus && (
                       <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
                         🔒 Este Administrador está protegido y no puede ser desactivado ni cambiar de rol mientras sea el único activo o tu propia sesión.

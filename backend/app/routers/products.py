@@ -12,12 +12,17 @@ router = APIRouter(prefix="/api/products", tags=["Productos y Postres"])
 @router.get("", response_model=List[ProductoResponse])
 def get_products(
     categoria_id: Optional[int] = Query(None, description="Filtrar por categoría"),
-    search: Optional[str] = Query(None, description="Buscar por nombre o descripción"),
+    search: Optional[str] = Query(None, description="Buscar por nombre, descripción o características"),
+    etiqueta: Optional[str] = Query(None, description="Filtrar por característica o etiqueta"),
     solo_activos: bool = Query(True, description="Mostrar solo productos activos"),
     db: Session = Depends(get_db),
 ):
     return product_service.list_products(
-        db, categoria_id=categoria_id, search=search, solo_activos=solo_activos
+        db,
+        categoria_id=categoria_id,
+        search=search,
+        etiqueta=etiqueta,
+        solo_activos=solo_activos,
     )
 
 
@@ -36,6 +41,7 @@ def create_product(
 
 
 @router.put("/{product_id}", response_model=ProductoResponse)
+@router.patch("/{product_id}", response_model=ProductoResponse)
 def update_product(
     product_id: int,
     prod_in: ProductoUpdate,

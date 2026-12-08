@@ -5,8 +5,10 @@ import Footer from '../components/Footer'
 import RegisterModal from '../components/auth/RegisterModal'
 import RecoverPassword from '../components/auth/RecoverPassword'
 import WhatsAppButton from '../components/WhatsAppButton'
+import FieldMessage from '../components/FieldMessage'
 import logo from '../assets/logo.jpg'
 import { authService } from '../services/api'
+import { validateEmail, validateLoginPassword, inputBorderClass } from '../utils/validators'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -27,9 +29,10 @@ export default function Login() {
   const [viewMode, setViewMode] = useState('login') // 'login' | 'recover'
 
   // Validaciones en tiempo real
-  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-  const isPasswordValid = password.length >= 6 // Longitud básica para login
-  const isFormValid = isEmailValid && isPasswordValid
+  const emailError = validateEmail(email)
+  const passwordError = validateLoginPassword(password)
+  const showEmailState = Boolean(touched.email || email.length > 0)
+  const showPasswordState = Boolean(touched.password || password.length > 0)
 
   const handleBlur = (field) => {
     setTouched((prev) => ({ ...prev, [field]: true }))
@@ -40,13 +43,8 @@ export default function Login() {
     setTouched({ email: true, password: true })
     setErrorMsg('')
 
-    if (!isEmailValid) {
-      setErrorMsg('El formato del correo electrónico no es válido.')
-      return
-    }
-
-    if (!password) {
-      setErrorMsg('Debes ingresar tu contraseña.')
+    if (emailError || passwordError) {
+      setErrorMsg(emailError || passwordError)
       return
     }
 
@@ -70,6 +68,7 @@ export default function Login() {
       apellido: u.apellido,
       rol_id: u.rol_id,
       rol: rolNombre,
+      subrol: u.subrol || null,
       token: apiRes.data.access_token,
       access_token: apiRes.data.access_token
     }
@@ -142,7 +141,7 @@ export default function Login() {
               </div>
 
               {/* Formulario de Login */}
-              <form onSubmit={handleLoginSubmit} className="p-6 sm:p-8 pt-2 space-y-4">
+              <form noValidate onSubmit={handleLoginSubmit} className="p-6 sm:p-8 pt-2 space-y-4">
                 
                 {/* Campo de Correo Electrónico */}
                 <div>
@@ -155,22 +154,17 @@ export default function Login() {
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value)
+                      setTouched((prev) => ({ ...prev, email: true }))
                       if (errorMsg) setErrorMsg('')
                     }}
                     onBlur={() => handleBlur('email')}
                     placeholder="usuario@ejemplo.com"
-                    required
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
-                      touched.email
-                        ? isEmailValid
-                          ? 'border-emerald-400 bg-emerald-50/20'
-                          : 'border-rose-400 bg-rose-50/20'
-                        : 'border-logo-pink/30 focus:border-logo-pink focus:ring-1 focus:ring-logo-pink'
-                    }`}
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                      showEmailState,
+                      emailError
+                    )}`}
                   />
-                  {touched.email && !isEmailValid && (
-                    <p className="text-[11px] text-rose-500 mt-1">Formato de correo inválido.</p>
-                  )}
+                  <FieldMessage show={showEmailState} error={emailError} successText="Correo válido" />
                 </div>
 
                 {/* Campo de Contraseña */}
@@ -193,17 +187,17 @@ export default function Login() {
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value)
+                      setTouched((prev) => ({ ...prev, password: true }))
                       if (errorMsg) setErrorMsg('')
                     }}
                     onBlur={() => handleBlur('password')}
                     placeholder="••••••••"
-                    required
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
-                      touched.password && !password
-                        ? 'border-rose-400 bg-rose-50/20'
-                        : 'border-logo-pink/30 focus:border-logo-pink'
-                    }`}
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                      showPasswordState,
+                      passwordError
+                    )}`}
                   />
+                  <FieldMessage show={showPasswordState} error={passwordError} successText="Formato válido" />
                 </div>
 
                 {/* Recordarme y ¿Olvidaste tu contraseña? */}

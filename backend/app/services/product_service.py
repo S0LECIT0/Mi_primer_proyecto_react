@@ -32,18 +32,27 @@ def list_products(
     db: Session,
     categoria_id: Optional[int] = None,
     search: Optional[str] = None,
+    etiqueta: Optional[str] = None,
     solo_activos: bool = True,
 ) -> List[Producto]:
-    """Lista productos con filtros de estado, categoría y búsqueda."""
+    """Lista productos con filtros de estado, categoría, etiqueta/característica y búsqueda."""
     query = db.query(Producto)
     if solo_activos:
         query = query.filter(Producto.activo == True)
     if categoria_id:
         query = query.filter(Producto.categoria_id == categoria_id)
+    if etiqueta:
+        tag_filter = f"%{etiqueta.strip()}%"
+        query = query.filter(
+            (Producto.etiquetas.ilike(tag_filter)) | (Producto.caracteristicas.ilike(tag_filter))
+        )
     if search:
         search_filter = f"%{search.strip()}%"
         query = query.filter(
-            (Producto.nombre.ilike(search_filter)) | (Producto.descripcion.ilike(search_filter))
+            (Producto.nombre.ilike(search_filter))
+            | (Producto.descripcion.ilike(search_filter))
+            | (Producto.caracteristicas.ilike(search_filter))
+            | (Producto.etiquetas.ilike(search_filter))
         )
     return query.order_by(Producto.id.asc()).all()
 
@@ -65,6 +74,9 @@ def create_product(prod_in: ProductoCreate, db: Session) -> Producto:
     nuevo_producto = Producto(
         nombre=prod_in.nombre.strip(),
         descripcion=prod_in.descripcion.strip(),
+        caracteristicas=prod_in.caracteristicas.strip() if prod_in.caracteristicas else None,
+        porciones=prod_in.porciones.strip() if prod_in.porciones else None,
+        etiquetas=prod_in.etiquetas.strip() if prod_in.etiquetas else None,
         precio=prod_in.precio,
         stock=prod_in.stock,
         categoria_id=prod_in.categoria_id,
@@ -90,7 +102,7 @@ def update_product(product_id: int, prod_in: ProductoUpdate, db: Session) -> Pro
             raise HTTPException(status_code=400, detail="Categoría no válida.")
 
     for field, value in update_data.items():
-        if isinstance(value, str) and field in ("nombre", "descripcion"):
+        if isinstance(value, str) and field in ("nombre", "descripcion", "caracteristicas", "porciones", "etiquetas"):
             value = value.strip()
         setattr(producto, field, value)
 
@@ -118,5 +130,5 @@ def delete_product(product_id: int, db: Session) -> dict:
     return {
         "message": "Producto eliminado exitosamente del catálogo.",
         "id": product_id,
-        "eliminado": True,
+        "desactivado": False,
     }

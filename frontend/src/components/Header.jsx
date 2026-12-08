@@ -2,15 +2,16 @@ import React, { useState, useEffect } from 'react'
 import { NavLink, Link, useNavigate } from 'react-router-dom'
 import LogoutModal from './auth/LogoutModal'
 import logo from '../assets/logo.jpg'
+import { useCart } from '../context/CartContext'
 
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [userSession, setUserSession] = useState(null)
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false)
   const navigate = useNavigate()
+  const { cartCount, setIsCartOpen } = useCart()
 
   useEffect(() => {
-    // Comprobar si hay sesión activa
     const session =
       localStorage.getItem('dulce_delicia_session') ||
       sessionStorage.getItem('dulce_delicia_session')
@@ -36,8 +37,8 @@ export default function Header() {
 
   const navLinkClass = ({ isActive }) =>
     isActive
-      ? 'px-4 py-2 rounded-full text-sm font-semibold text-logo-brown bg-logo-pink/20 transition-all duration-200'
-      : 'px-4 py-2 rounded-full text-sm font-medium text-logo-brownLight hover:text-logo-brown hover:bg-logo-pinkLight/60 transition-all duration-200'
+      ? 'px-3.5 py-2 rounded-full text-sm font-semibold text-logo-brown bg-logo-pink/20 transition-all duration-200'
+      : 'px-3.5 py-2 rounded-full text-sm font-medium text-logo-brownLight hover:text-logo-brown hover:bg-logo-pinkLight/60 transition-all duration-200'
 
   const mobileNavLinkClass = ({ isActive }) =>
     isActive
@@ -48,9 +49,8 @@ export default function Header() {
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-logo-pink/20 shadow-sm transition-all">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
-          
           {/* Logotipo con imagen oficial */}
-          <Link to="/" className="flex items-center gap-3 group">
+          <Link to="/" className="flex items-center gap-3 group shrink-0">
             <div className="relative">
               <img
                 src={logo}
@@ -68,30 +68,52 @@ export default function Header() {
             </div>
           </Link>
 
-          {/* Menú de escritorio limpio y despejado */}
-          <nav className="hidden md:flex items-center gap-1.5" aria-label="Navegación principal">
+          {/* Menú de escritorio */}
+          <nav className="hidden md:flex items-center gap-1" aria-label="Navegación principal">
             <NavLink to="/" className={navLinkClass} end>
               Inicio
             </NavLink>
             <NavLink to="/productos" className={navLinkClass}>
               Productos
             </NavLink>
+            <NavLink to="/servicios" className={navLinkClass}>
+              Servicios
+            </NavLink>
             <NavLink to="/experiencias" className={navLinkClass}>
               Experiencias
             </NavLink>
             <NavLink to="/nosotros" className={navLinkClass}>
-              ¿Quiénes somos?
+              Nosotros
             </NavLink>
             <NavLink to="/contacto" className={navLinkClass}>
               Contacto
             </NavLink>
 
+            {/* Botón global del carrito */}
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="relative ml-2 px-3 py-2 rounded-full border border-logo-pink/35 bg-logo-cream/60 hover:bg-logo-pinkLight text-logo-brown text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5"
+              aria-label="Abrir carrito de compras"
+            >
+              <span>🛒</span>
+              {cartCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-logo-pink text-white text-[10px] font-bold leading-none">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+
             {/* Botón de Autenticación / Mi Cuenta */}
             {userSession ? (
-              <div className="flex items-center gap-2 ml-3 pl-3 border-l border-logo-pink/30">
-                <span className="text-xs font-semibold text-logo-brown">
+              <div className="flex items-center gap-2 ml-2 pl-2 border-l border-logo-pink/30">
+                <Link
+                  to="/mis-pedidos"
+                  className="text-xs font-semibold text-logo-brown hover:text-logo-pinkHover transition-colors"
+                  title="Ver mi perfil e historial de compras"
+                >
                   Hola, {userSession.nombre.split(' ')[0]}
-                </span>
+                </Link>
                 {userSession.rol !== 'Cliente' && (
                   <Link
                     to="/admin"
@@ -103,7 +125,7 @@ export default function Header() {
                 <button
                   type="button"
                   onClick={() => setIsLogoutModalOpen(true)}
-                  className="px-3 py-1.5 rounded-full text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-full text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                 >
                   Salir
                 </button>
@@ -111,7 +133,7 @@ export default function Header() {
             ) : (
               <Link
                 to="/login"
-                className="ml-3 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-logo-pink hover:bg-logo-pinkHover text-white shadow-sm hover:shadow transition-all duration-200 flex items-center gap-1.5"
+                className="ml-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-logo-pink hover:bg-logo-pinkHover text-white shadow-sm hover:shadow transition-all duration-200 flex items-center gap-1.5"
               >
                 <span>👤</span>
                 <span>Ingresar</span>
@@ -119,8 +141,22 @@ export default function Header() {
             )}
           </nav>
 
-          {/* Botón menú móvil */}
+          {/* Botones móviles */}
           <div className="flex md:hidden items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="relative px-2.5 py-1.5 rounded-full border border-logo-pink/40 bg-logo-cream/60 text-logo-brown text-xs font-semibold flex items-center gap-1"
+              aria-label="Abrir carrito"
+            >
+              <span>🛒</span>
+              {cartCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-logo-pink text-white text-[10px] font-bold leading-none">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+
             {!userSession && (
               <Link
                 to="/login"
@@ -151,71 +187,54 @@ export default function Header() {
       {/* Menú móvil desplegable */}
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-logo-pink/20 bg-white px-4 pt-3 pb-4 space-y-1 shadow-lg">
-          <NavLink
-            to="/"
-            onClick={() => setMobileMenuOpen(false)}
-            className={mobileNavLinkClass}
-            end
-          >
+          <NavLink to="/" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass} end>
             Inicio
           </NavLink>
-          <NavLink
-            to="/productos"
-            onClick={() => setMobileMenuOpen(false)}
-            className={mobileNavLinkClass}
-          >
+          <NavLink to="/productos" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
             Productos
           </NavLink>
-          <NavLink
-            to="/experiencias"
-            onClick={() => setMobileMenuOpen(false)}
-            className={mobileNavLinkClass}
-          >
+          <NavLink to="/servicios" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
+            Servicios
+          </NavLink>
+          <NavLink to="/experiencias" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
             Experiencias
           </NavLink>
-          <NavLink
-            to="/nosotros"
-            onClick={() => setMobileMenuOpen(false)}
-            className={mobileNavLinkClass}
-          >
+          <NavLink to="/nosotros" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
             ¿Quiénes somos?
           </NavLink>
-          <NavLink
-            to="/contacto"
-            onClick={() => setMobileMenuOpen(false)}
-            className={mobileNavLinkClass}
-          >
+          <NavLink to="/contacto" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
             Contacto
           </NavLink>
           {userSession ? (
-            <div className="pt-2 border-t border-logo-pink/20 flex items-center justify-between px-2">
-              <span className="text-xs font-medium text-logo-brown">
-                Sesión: {userSession.nombre} ({userSession.rol})
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false)
-                  setIsLogoutModalOpen(true)
-                }}
-                className="text-xs text-rose-600 font-semibold cursor-pointer"
-              >
-                Cerrar Sesión
-              </button>
+            <div className="pt-2 border-t border-logo-pink/20 space-y-2 px-2">
+              <div className="flex items-center justify-between">
+                <Link
+                  to="/mis-pedidos"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="text-xs font-semibold text-logo-brown underline"
+                >
+                  📦 Mis Pedidos ({userSession.nombre})
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    setIsLogoutModalOpen(true)
+                  }}
+                  className="text-xs text-rose-600 font-semibold cursor-pointer"
+                >
+                  Cerrar Sesión
+                </button>
+              </div>
             </div>
           ) : (
-            <NavLink
-              to="/login"
-              onClick={() => setMobileMenuOpen(false)}
-              className={mobileNavLinkClass}
-            >
+            <NavLink to="/login" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
               Iniciar Sesión / Registrarse
             </NavLink>
           )}
         </div>
       )}
 
-      {/* Modal de Confirmación de Cierre de Sesión */}
       <LogoutModal
         isOpen={isLogoutModalOpen}
         onConfirm={handleLogout}

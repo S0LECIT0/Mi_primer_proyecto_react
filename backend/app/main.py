@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import ensure_schema_updates
-from app.routers import auth, users, products, categories, orders, reviews, notifications
+from app.routers import auth, users, products, categories, orders, reviews, notifications, services, addresses, payments, chatbot
 
 
 @asynccontextmanager
@@ -38,7 +38,11 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(categories.router)
 app.include_router(products.router)
+app.include_router(services.router)
+app.include_router(addresses.router)
 app.include_router(orders.router)
+app.include_router(payments.router)
+app.include_router(chatbot.router)
 app.include_router(reviews.router)
 app.include_router(notifications.router)
 

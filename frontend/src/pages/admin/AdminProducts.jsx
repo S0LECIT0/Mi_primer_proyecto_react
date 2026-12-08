@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import ConfirmModal from '../../components/admin/ConfirmModal'
 import ToastAlert from '../../components/admin/ToastAlert'
+import FieldMessage from '../../components/FieldMessage'
 import { productService, categoryService } from '../../services/api'
+import { inputBorderClass } from '../../utils/validators'
 
 import arequipe from '../../assets/images/arequipe.jpg'
 import cafe from '../../assets/images/cafe.jpg'
@@ -84,6 +86,7 @@ export default function AdminProducts() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState(null)
+  const [touched, setTouched] = useState({})
 
   // Confirmación de Borrado
   const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false)
@@ -102,6 +105,47 @@ export default function AdminProducts() {
     imagen_url: '/src/assets/images/chocolate.jpg',
     estado: 'Activo'
   })
+
+  const isCustomImage = !IMAGE_PRESETS.some((img) => img.value === formData.imagen_url)
+  const productErrors = {
+    nombre: !formData.nombre.trim()
+      ? 'El nombre del postre es obligatorio.'
+      : formData.nombre.trim().length < 2
+      ? 'El nombre debe tener al menos 2 caracteres.'
+      : '',
+    categoria_id: !formData.categoria_id ? 'Debes seleccionar una categoría.' : '',
+    precio:
+      formData.precio === ''
+        ? 'El precio es obligatorio.'
+        : isNaN(Number(formData.precio)) || Number(formData.precio) <= 0
+        ? 'El precio debe ser mayor a 0.'
+        : '',
+    stock:
+      formData.stock === ''
+        ? 'El stock es obligatorio.'
+        : isNaN(Number(formData.stock)) || Number(formData.stock) < 0 || !Number.isInteger(Number(formData.stock))
+        ? 'El stock debe ser un número entero mayor o igual a 0.'
+        : '',
+    descripcion: !formData.descripcion.trim()
+      ? 'La descripción es obligatoria.'
+      : formData.descripcion.trim().length < 5
+      ? 'La descripción debe tener al menos 5 caracteres.'
+      : '',
+    imagen_url:
+      isCustomImage &&
+      formData.imagen_url.trim() !== '' &&
+      !/^https?:\/\/.+/i.test(formData.imagen_url.trim())
+        ? 'La URL debe iniciar por http:// o https://'
+        : ''
+  }
+
+  const showProductField = (field) =>
+    Boolean(touched[field] || String(formData[field] ?? '').length > 0)
+
+  const updateProductField = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+    setTouched((prev) => ({ ...prev, [field]: true }))
+  }
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -142,6 +186,7 @@ export default function AdminProducts() {
   const handleOpenCreate = () => {
     setIsEditing(false)
     setSelectedProduct(null)
+    setTouched({})
     // Tomamos siempre el id de la primera categoría disponible (ya cargada)
     const primeraCatId = categories.length > 0 ? String(categories[0].id) : ''
     setFormData({
@@ -160,6 +205,7 @@ export default function AdminProducts() {
   const handleOpenEdit = (product) => {
     setIsEditing(true)
     setSelectedProduct(product)
+    setTouched({})
     setFormData({
       nombre: product.nombre,
       categoria_id: String(product.categoria_id),
@@ -175,39 +221,33 @@ export default function AdminProducts() {
   // Guardar Producto vía FastAPI
   const handleSaveProduct = async (e) => {
     e.preventDefault()
+    setTouched({
+      nombre: true,
+      categoria_id: true,
+      precio: true,
+      stock: true,
+      descripcion: true,
+      imagen_url: true
+    })
+
+    const firstError =
+      productErrors.nombre ||
+      productErrors.categoria_id ||
+      productErrors.precio ||
+      productErrors.stock ||
+      productErrors.descripcion ||
+      productErrors.imagen_url
+
+    if (firstError) {
+      setToast({ message: firstError, type: 'error' })
+      return
+    }
 
     const nombreTrim = formData.nombre.trim()
     const descTrim = formData.descripcion.trim()
     const numPrecio = Number(formData.precio)
     const numStock = Number(formData.stock)
     const catId = Number(formData.categoria_id)
-
-    if (!nombreTrim) {
-      setToast({ message: 'El nombre del postre es obligatorio.', type: 'error' })
-      return
-    }
-    if (!catId) {
-      setToast({ message: 'Debes seleccionar una categoría.', type: 'error' })
-      return
-    }
-    if (!formData.precio) {
-      setToast({ message: 'El precio es obligatorio.', type: 'error' })
-      return
-    }
-    if (!descTrim) {
-      setToast({ message: 'La descripción es obligatoria.', type: 'error' })
-      return
-    }
-
-    if (isNaN(numPrecio) || numPrecio <= 0) {
-      setToast({ message: 'El precio debe ser un número mayor a cero.', type: 'error' })
-      return
-    }
-
-    if (isNaN(numStock) || numStock < 0) {
-      setToast({ message: 'El stock no puede ser negativo.', type: 'error' })
-      return
-    }
 
     setSaving(true)
     const payload = {
@@ -500,17 +540,21 @@ export default function AdminProducts() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveProduct} className="p-5 sm:p-6 space-y-3.5 max-h-[75vh] overflow-y-auto">
+            <form noValidate onSubmit={handleSaveProduct} className="p-5 sm:p-6 space-y-3.5 max-h-[75vh] overflow-y-auto">
               <div>
                 <label className="block text-xs font-semibold text-logo-brown mb-1">Nombre del Postre *</label>
                 <input
                   type="text"
                   value={formData.nombre}
-                  onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-                  required
+                  onChange={(e) => updateProductField('nombre', e.target.value)}
+                  onBlur={() => setTouched((prev) => ({ ...prev, nombre: true }))}
                   placeholder="Ej. Tarta de Frutas del Bosque"
-                  className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+                  className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                    showProductField('nombre'),
+                    productErrors.nombre
+                  )}`}
                 />
+                <FieldMessage show={showProductField('nombre')} error={productErrors.nombre} successText="Válido" />
               </div>
 
               <div className="grid grid-cols-3 gap-3">
@@ -518,9 +562,12 @@ export default function AdminProducts() {
                   <label className="block text-xs font-semibold text-logo-brown mb-1">Categoría *</label>
                   <select
                     value={formData.categoria_id}
-                    onChange={(e) => setFormData({ ...formData, categoria_id: e.target.value })}
-                    required
-                    className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs bg-white outline-none focus:border-logo-pink"
+                    onChange={(e) => updateProductField('categoria_id', e.target.value)}
+                    onBlur={() => setTouched((prev) => ({ ...prev, categoria_id: true }))}
+                    className={`w-full px-3 py-2 rounded-xl border text-xs bg-white outline-none ${inputBorderClass(
+                      showProductField('categoria_id'),
+                      productErrors.categoria_id
+                    )}`}
                   >
                     {formData.categoria_id === '' && (
                       <option value="" disabled>— Selecciona una categoría —</option>
@@ -529,6 +576,7 @@ export default function AdminProducts() {
                       <option key={c.id} value={String(c.id)}>{c.nombre}</option>
                     ))}
                   </select>
+                  <FieldMessage show={Boolean(touched.categoria_id)} error={productErrors.categoria_id} />
                 </div>
 
                 <div>
@@ -538,11 +586,15 @@ export default function AdminProducts() {
                     min="500"
                     step="100"
                     value={formData.precio}
-                    onChange={(e) => setFormData({ ...formData, precio: e.target.value })}
-                    required
+                    onChange={(e) => updateProductField('precio', e.target.value)}
+                    onBlur={() => setTouched((prev) => ({ ...prev, precio: true }))}
                     placeholder="45000"
-                    className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+                    className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                      showProductField('precio'),
+                      productErrors.precio
+                    )}`}
                   />
+                  <FieldMessage show={showProductField('precio')} error={productErrors.precio} />
                 </div>
 
                 <div>
@@ -551,10 +603,14 @@ export default function AdminProducts() {
                     type="number"
                     min="0"
                     value={formData.stock}
-                    onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
-                    required
-                    className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+                    onChange={(e) => updateProductField('stock', e.target.value)}
+                    onBlur={() => setTouched((prev) => ({ ...prev, stock: true }))}
+                    className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                      Boolean(touched.stock),
+                      productErrors.stock
+                    )}`}
                   />
+                  <FieldMessage show={Boolean(touched.stock)} error={productErrors.stock} />
                 </div>
               </div>
 
@@ -563,11 +619,15 @@ export default function AdminProducts() {
                 <textarea
                   rows={3}
                   value={formData.descripcion}
-                  onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
-                  required
+                  onChange={(e) => updateProductField('descripcion', e.target.value)}
+                  onBlur={() => setTouched((prev) => ({ ...prev, descripcion: true }))}
                   placeholder="Describe los ingredientes, texturas y sabores..."
-                  className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink resize-none"
+                  className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-sm outline-none resize-none transition-all ${inputBorderClass(
+                    showProductField('descripcion'),
+                    productErrors.descripcion
+                  )}`}
                 ></textarea>
+                <FieldMessage show={showProductField('descripcion')} error={productErrors.descripcion} successText="Válida" />
               </div>
 
               <div className="space-y-2.5">
@@ -577,9 +637,9 @@ export default function AdminProducts() {
                     value={IMAGE_PRESETS.some(img => img.value === formData.imagen_url) ? formData.imagen_url : '__custom__'}
                     onChange={(e) => {
                       if (e.target.value !== '__custom__') {
-                        setFormData({ ...formData, imagen_url: e.target.value })
+                        updateProductField('imagen_url', e.target.value)
                       } else {
-                        setFormData({ ...formData, imagen_url: '' })
+                        updateProductField('imagen_url', '')
                       }
                     }}
                     className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs bg-white outline-none focus:border-logo-pink"
@@ -598,9 +658,18 @@ export default function AdminProducts() {
                     <input
                       type="url"
                       value={formData.imagen_url}
-                      onChange={(e) => setFormData({ ...formData, imagen_url: e.target.value })}
+                      onChange={(e) => updateProductField('imagen_url', e.target.value)}
+                      onBlur={() => setTouched((prev) => ({ ...prev, imagen_url: true }))}
                       placeholder="https://ejemplo.com/mi-postre.jpg"
-                      className="w-full px-3 py-2 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+                      className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                        showProductField('imagen_url') && formData.imagen_url.trim().length > 0,
+                        productErrors.imagen_url
+                      )}`}
+                    />
+                    <FieldMessage
+                      show={showProductField('imagen_url') && formData.imagen_url.trim().length > 0}
+                      error={productErrors.imagen_url}
+                      successText="URL válida"
                     />
                   </div>
                 )}

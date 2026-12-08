@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import ConfirmModal from './admin/ConfirmModal'
+import FieldMessage from './FieldMessage'
 import { authService, reviewService } from '../services/api'
+import { inputBorderClass } from '../utils/validators'
 
 const MAX_CHARS = 250
 
@@ -20,6 +22,7 @@ export default function MiniBlog({ maxItems = null, showViewAllLink = false }) {
   const [calificacion, setCalificacion] = useState(5)
   const [hoverStar, setHoverStar] = useState(0)
   const [comentario, setComentario] = useState('')
+  const [commentTouched, setCommentTouched] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
   const [starFilter, setStarFilter] = useState(0) // 0 = todas
@@ -42,25 +45,31 @@ export default function MiniBlog({ maxItems = null, showViewAllLink = false }) {
     loadReviews()
   }, [loadReviews])
 
+  const commentTrim = comentario.trim()
+  const commentError = !commentTrim
+    ? 'Escribe tu experiencia (no puede estar vacío ni ser solo espacios).'
+    : commentTrim.length < 3
+    ? 'Escribe al menos 3 caracteres para compartir tu experiencia.'
+    : commentTrim.length > MAX_CHARS
+    ? `El comentario no puede superar los ${MAX_CHARS} caracteres.`
+    : ''
+  const showCommentState = Boolean(commentTouched || comentario.length > 0)
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     setErrorMsg('')
     setSuccessMsg('')
+    setCommentTouched(true)
 
-    const trimmed = comentario.trim()
-    if (trimmed.length < 3) {
-      setErrorMsg('Escribe al menos 3 caracteres para compartir tu experiencia.')
-      return
-    }
-    if (trimmed.length > MAX_CHARS) {
-      setErrorMsg(`El comentario no puede superar los ${MAX_CHARS} caracteres.`)
+    if (commentError) {
+      setErrorMsg(commentError)
       return
     }
 
     setSubmitting(true)
     const res = await reviewService.create({
       calificacion,
-      comentario: trimmed
+      comentario: commentTrim
     })
     setSubmitting(false)
 
@@ -71,6 +80,7 @@ export default function MiniBlog({ maxItems = null, showViewAllLink = false }) {
 
     setReviews((prev) => [res.data, ...prev])
     setComentario('')
+    setCommentTouched(false)
     setCalificacion(5)
     setSuccessMsg('¡Gracias por compartir tu experiencia con Dulce Delicia!')
   }
@@ -136,7 +146,7 @@ export default function MiniBlog({ maxItems = null, showViewAllLink = false }) {
       {/* Formulario para usuarios reales autenticados */}
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-logo-pink/25 shadow-sm max-w-2xl mx-auto">
         {isLoggedIn ? (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit} className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-full bg-logo-pink/25 text-logo-brown font-bold flex items-center justify-center text-xs shrink-0">
@@ -183,12 +193,18 @@ export default function MiniBlog({ maxItems = null, showViewAllLink = false }) {
                 value={comentario}
                 onChange={(e) => {
                   setComentario(e.target.value.slice(0, MAX_CHARS))
+                  setCommentTouched(true)
                   if (errorMsg) setErrorMsg('')
                   if (successMsg) setSuccessMsg('')
                 }}
+                onBlur={() => setCommentTouched(true)}
                 placeholder="¿Qué postre probaste? ¿Qué te pareció el sabor y la atención? (máximo 250 caracteres)"
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink bg-logo-vanilla/30 resize-none"
+                className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs sm:text-sm outline-none bg-logo-vanilla/30 resize-none transition-all ${inputBorderClass(
+                  showCommentState,
+                  commentError
+                )}`}
               />
+              <FieldMessage show={showCommentState} error={commentError} successText="Listo para publicar" />
               <div className="flex items-center justify-between mt-1.5 px-1">
                 <span className="text-[11px] text-logo-brownLight">
                   Máximo {MAX_CHARS} caracteres

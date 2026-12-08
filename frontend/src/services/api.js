@@ -207,9 +207,14 @@ export const productService = {
     const query = new URLSearchParams()
     if (params.search) query.append('search', params.search)
     if (params.categoria_id) query.append('categoria_id', params.categoria_id)
+    if (params.etiqueta) query.append('etiqueta', params.etiqueta)
     if (params.solo_activos !== undefined) query.append('solo_activos', params.solo_activos)
     const qs = query.toString() ? `?${query.toString()}` : ''
     return await apiFetch(`/products${qs}`)
+  },
+
+  async getById(id) {
+    return await apiFetch(`/products/${id}`)
   },
 
   async create(productData) {
@@ -228,6 +233,72 @@ export const productService = {
 
   async delete(id) {
     return await apiFetch(`/products/${id}`, {
+      method: 'DELETE'
+    })
+  }
+}
+
+// -------------------------------------------------------------
+// 4B. Servicio de Servicios de Repostería y Eventos
+// -------------------------------------------------------------
+export const serviceCatalogService = {
+  async getAll(params = {}) {
+    const query = new URLSearchParams()
+    if (params.search) query.append('search', params.search)
+    if (params.solo_activos !== undefined) query.append('solo_activos', params.solo_activos)
+    const qs = query.toString() ? `?${query.toString()}` : ''
+    return await apiFetch(`/services${qs}`)
+  },
+
+  async getById(id) {
+    return await apiFetch(`/services/${id}`)
+  },
+
+  async create(serviceData) {
+    return await apiFetch('/services', {
+      method: 'POST',
+      body: JSON.stringify(serviceData)
+    })
+  },
+
+  async update(id, serviceData) {
+    return await apiFetch(`/services/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(serviceData)
+    })
+  },
+
+  async delete(id) {
+    return await apiFetch(`/services/${id}`, {
+      method: 'DELETE'
+    })
+  }
+}
+
+// -------------------------------------------------------------
+// 4C. Servicio de Direcciones de Entrega
+// -------------------------------------------------------------
+export const addressService = {
+  async getAll() {
+    return await apiFetch('/addresses')
+  },
+
+  async create(addrData) {
+    return await apiFetch('/addresses', {
+      method: 'POST',
+      body: JSON.stringify(addrData)
+    })
+  },
+
+  async update(id, addrData) {
+    return await apiFetch(`/addresses/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(addrData)
+    })
+  },
+
+  async delete(id) {
+    return await apiFetch(`/addresses/${id}`, {
       method: 'DELETE'
     })
   }
@@ -256,8 +327,23 @@ export const orderService = {
   async getAll(params = {}) {
     const query = new URLSearchParams()
     if (params.estado) query.append('estado', params.estado)
+    if (params.search) query.append('search', params.search)
+    if (params.fecha_inicio) query.append('fecha_inicio', params.fecha_inicio)
+    if (params.fecha_fin) query.append('fecha_fin', params.fecha_fin)
     const qs = query.toString() ? `?${query.toString()}` : ''
     return await apiFetch(`/orders${qs}`)
+  },
+
+  async getById(id) {
+    return await apiFetch(`/orders/${id}`)
+  },
+
+  async getSalesReport(params = {}) {
+    const query = new URLSearchParams()
+    if (params.fecha_inicio) query.append('fecha_inicio', params.fecha_inicio)
+    if (params.fecha_fin) query.append('fecha_fin', params.fecha_fin)
+    const qs = query.toString() ? `?${query.toString()}` : ''
+    return await apiFetch(`/orders/reports/summary${qs}`)
   },
 
   async create(orderData) {
@@ -269,14 +355,59 @@ export const orderService = {
 
   async updateStatus(id, estado) {
     return await apiFetch(`/orders/${id}/status`, {
-      method: 'PUT',
+      method: 'PATCH',
       body: JSON.stringify({ estado })
+    })
+  },
+
+  async claimKitchen(id) {
+    return await apiFetch(`/orders/${id}/claim-kitchen`, {
+      method: 'POST'
+    })
+  },
+
+  async finishKitchen(id) {
+    return await apiFetch(`/orders/${id}/finish-kitchen`, {
+      method: 'POST'
+    })
+  },
+
+  async claimDelivery(id) {
+    return await apiFetch(`/orders/${id}/claim-delivery`, {
+      method: 'POST'
+    })
+  },
+
+  async completeDelivery(id) {
+    return await apiFetch(`/orders/${id}/complete-delivery`, {
+      method: 'POST'
     })
   }
 }
 
 // -------------------------------------------------------------
-// 7. Servicio de Reseñas / Miniblog de Experiencias
+// 7. Servicio de Notificaciones en Tiempo Real
+// -------------------------------------------------------------
+export const notificationService = {
+  async getAll() {
+    return await apiFetch('/notifications')
+  },
+
+  async markAsRead(id) {
+    return await apiFetch(`/notifications/${id}/read`, {
+      method: 'PUT'
+    })
+  },
+
+  async markAllAsRead() {
+    return await apiFetch('/notifications/read-all', {
+      method: 'PUT'
+    })
+  }
+}
+
+// -------------------------------------------------------------
+// 8. Servicio de Reseñas / Miniblog de Experiencias
 // -------------------------------------------------------------
 export const reviewService = {
   async getAll() {
@@ -297,14 +428,62 @@ export const reviewService = {
   }
 }
 
+// -------------------------------------------------------------
+// 9. Servicio de Pagos y Pasarela Electrónica (Wompi Sandbox)
+// -------------------------------------------------------------
+export const paymentService = {
+  async initiate(payload) {
+    return await apiFetch('/payments/initiate', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    })
+  },
+
+  async processSandbox(payload) {
+    return await apiFetch('/payments/sandbox/process', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    })
+  },
+
+  async getStatusByReference(referencia) {
+    return await apiFetch(`/payments/status/${encodeURIComponent(referencia)}`)
+  },
+
+  async getOrderPayments(pedidoId) {
+    return await apiFetch(`/payments/order/${pedidoId}`)
+  }
+}
+
+// -------------------------------------------------------------
+// 10. Servicio de Asistente Virtual (ChatBot)
+// -------------------------------------------------------------
+export const chatbotService = {
+  async getInfo() {
+    return await apiFetch('/chatbot/info')
+  },
+
+  async sendMessage(message) {
+    return await apiFetch('/chatbot/query', {
+      method: 'POST',
+      body: JSON.stringify({ message })
+    })
+  }
+}
+
 export default {
   API_BASE_URL,
   apiFetch,
   authService,
   userService,
   productService,
+  serviceCatalogService,
+  addressService,
   categoryService,
   orderService,
+  paymentService,
+  chatbotService,
+  notificationService,
   reviewService,
   healthService
 }

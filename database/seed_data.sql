@@ -115,3 +115,18 @@ INSERT INTO detalle_pedidos (pedido_id, producto_id, cantidad, precio_unitario, 
 -- Pedido 3: Delicia de Chocolate Belga (52000) = 52000
 INSERT INTO detalle_pedidos (pedido_id, producto_id, cantidad, precio_unitario, subtotal) VALUES
 (3, 3, 1, 52000.00, 52000.00);
+
+-- -------------------------------------------------------------------
+-- 9. POBLAR SERVICIOS DE REPOSTERÍA Y EVENTOS
+-- -------------------------------------------------------------------
+INSERT INTO servicios (id, nombre, descripcion, caracteristicas, condiciones, precio, precio_referencial, duracion_estimada, imagen_url, activo) VALUES
+(1, 'Diseño de Torta Personalizada', 'Creamos tortas temáticas a medida para cumpleaños, aniversarios, bodas o celebraciones especiales.', 'Incluye asesoría de diseño y sabor | Opciones de 15 a 60 porciones | Tarjeta dedicatoria incluida.', 'Solicitar con mínimo 48 horas de anticipación. Cobertura en Área Metropolitana de Medellín.', 95000.00, 'Desde $95.000 COP (15 porciones)', '48 - 72 horas de elaboración', '/src/assets/images/arequipe.jpg', 1),
+(2, 'Mesa Dulce para Eventos (25 Personas)', 'Montaje completo de estación dulce artesanal con variedad de mini tartaletas, shots de tres leches, flanes y trufas.', '50 bocados dulces variados | Bases elegantes | Montaje en el lugar del evento.', 'Reserva con mínimo 5 días de anticipación. Montaje 1 hora antes del evento.', 240000.00, '$240.000 COP paquete base', 'Evento de hasta 4 horas', '/src/assets/images/fresa.jpg', 1),
+(3, 'Catering Corporativo de Café & Postres', 'Servicio ideal para reuniones ejecutivas, capacitaciones y eventos empresariales con porciones individuales.', '20 porciones gourmet surtidas | Empaque individual biodegradable | Facturación electrónica disponible.', 'Solicitudes con mínimo 24 horas hábiles de anticipación.', 180000.00, '$180.000 COP (20 porciones)', 'Entrega programada', '/src/assets/images/cafe.jpg', 1),
+(4, 'Ancheta y Caja Regalo Dulce Delicia', 'Caja de regalo de lujo con selección de 4 mini postres de la casa, mensaje impreso personalizado y empaque térmico.', '4 mini postres a elección | Caja rígida de regalo | Tarjeta personalizada.', 'Pedidos para el mismo día válidos hasta las 2:00 PM.', 68000.00, '$68.000 COP caja x4', 'Entrega el mismo día o programada', '/src/assets/images/chocolate.jpg', 1);
+
+-- -------------------------------------------------------------------
+-- 10. POBLAR DIRECCIONES DE PRUEBA
+-- -------------------------------------------------------------------
+INSERT INTO direcciones (id, usuario_id, alias, direccion, ciudad, departamento, referencia, es_principal) VALUES
+(1, 3, 'Casa', 'Avenida Las Palmas # 12-80, Apto 402', 'Medellín', 'Antioquia', 'Portería principal frente al parque', 1);

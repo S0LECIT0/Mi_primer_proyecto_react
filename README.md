@@ -1,72 +1,118 @@
-# Dulce Delicia | Repostería Artesanal & Postres Gourmet
+# Dulce Delicia | E-commerce de Repostería Artesanal & Postres Gourmet
 
-Sistema web integral para la pastelería artesanal **Dulce Delicia**, compuesto por un frontend reactivo con **React + Vite + Tailwind CSS**, un backend API RESTful de alto rendimiento con **FastAPI + SQLAlchemy**, y base de datos relacional compatible con **PostgreSQL (Neon Tech)** y SQLite.
+Plataforma web integral de comercio electrónico para la pastelería artesanal **Dulce Delicia**, desarrollada con **React + Vite + Tailwind CSS** en el Frontend, **FastAPI + SQLAlchemy** en el Backend, y base de datos relacional compatible con **PostgreSQL (Neon Tech)** y **SQLite**.
+
+---
+
+## 🚀 Funcionalidades Principales (Tercer Entregable)
+
+- **Catálogo de Productos y Vista de Detalle (`/productos`, `/productos/:id`)**:
+  - Búsqueda en tiempo real, filtros por categorías y por características/etiquetas.
+  - Vista individual con descripción completa, características técnicas/comerciales, porciones, disponibilidad en stock y selector de cantidad.
+- **Catálogo de Servicios (`/servicios`)**:
+  - Presentación de servicios para eventos y tortas personalizadas, condiciones de prestación, modal de detalle y contratación en línea.
+- **Carrito de Compras Persistente (`ShoppingCart`)**:
+  - Componente independiente accesible desde toda la aplicación, persistido en `localStorage`, cálculo automático de subtotal, costo de domicilio (envío gratis desde \$100.000 COP), validación de stock y botón **Finalizar compra**.
+- **Proceso de Compra (`Checkout`) y Pasarela de Pagos (`Wompi Sandbox`)**:
+  - Formulario validado con datos de contacto, dirección, ciudad y departamento, más selección de direcciones guardadas.
+  - Integración con pasarela de pagos en ambiente de pruebas (**Wompi Sandbox**), generación de firma SHA-256 desde el servidor, endpoint Webhook (`/api/payments/webhook`) y manejo de los estados: `Pendiente`, `Aprobada`, `Rechazada` y `Cancelada`.
+- **Gestión de Pedidos y Reportes (`/mis-pedidos`, `/admin/pedidos`)**:
+  - **Perfil del cliente**: historial de compras propias, libreta de direcciones, estado del pedido y estado de la transacción de pago.
+  - **Panel administrativo**: flujo operativo para Administrador, Reposteros y Repartidores; búsqueda por número de pedido o cliente; filtro por fecha y estado; consulta de estado de pagos; y **reporte básico de ventas** exportable a CSV.
+- **Asistente Virtual (`ChatBot`)**:
+  - Botón flotante global con ventana de chat responsiva, opciones rápidas, indicador de escritura, reinicio de conversación y consultas conectadas a la base de datos (productos, precios, servicios, horarios, ubicación, métodos de pago, proceso de compra, FAQ y estado de pedidos autenticado).
+
+---
+
+## 🛠️ Tecnologías Utilizadas
+
+- **Frontend**: React 18, Vite 5, React Router DOM 6, Tailwind CSS 3.
+- **Backend**: Python, FastAPI, Uvicorn, Pydantic v2, SQLAlchemy 2, Passlib (Bcrypt), Python-JOSE (JWT).
+- **Base de Datos**: PostgreSQL (Neon Tech) / SQLite.
+- **Despliegue**: GitHub + Render (`render.yaml`).
 
 ---
 
 ## 📁 Estructura del Proyecto
 
-El repositorio está organizado en tres carpetas principales:
-
 ```text
 mi_primer_proyecto/
-├── frontend/             # Aplicación de interfaz de usuario (React + Vite + Tailwind CSS)
+├── frontend/                   # Aplicación React + Vite + Tailwind CSS
 │   ├── src/
-│   │   ├── assets/       # Imágenes de los 10 postres y logotipo oficial
-│   │   ├── components/   # Header, Footer, Carousel, Modales de Confirmación y Autenticación
-│   │   ├── pages/        # Vistas públicas (Inicio, Nosotros, Contacto, Login) y Admin CRUDs
-│   │   ├── services/     # api.js: Cliente HTTP con inyección de JWT y soporte para Neon Tech
-│   │   ├── App.jsx       # Rutas públicas y protegidas (/admin)
-│   │   └── main.jsx
-│   ├── .env              # Configuración de URL del API (VITE_API_URL=http://localhost:8000/api)
-│   ├── package.json
-│   ├── vite.config.js
-│   └── tailwind.config.js
+│   │   ├── assets/             # Imágenes de productos y logotipo oficial
+│   │   ├── components/         # Header, Footer, ShoppingCart, ChatBot, Modales
+│   │   ├── context/            # CartContext (persistencia global del carrito)
+│   │   ├── pages/              # Inicio, Productos, ProductoDetalle, Servicios, Checkout, PagoPasarela, MisPedidos, Admin
+│   │   ├── services/           # api.js (cliente HTTP con JWT)
+│   │   └── utils/              # Validadores y resolución de imágenes
+│   ├── .env.example            # Plantilla de variables del Frontend
+│   └── package.json
 │
-├── backend/              # API RESTful desarrollada con FastAPI y SQLAlchemy
+├── backend/                    # API RESTful FastAPI + SQLAlchemy
 │   ├── app/
-│   │   ├── main.py       # Aplicación FastAPI con CORS configurado para Vite
-│   │   ├── config.py     # Carga de variables de entorno (.env)
-│   │   ├── database.py   # Conexión optimizada para PostgreSQL (Neon Tech) y SQLite
-│   │   ├── models.py     # Modelos relacionales ORM (8 entidades)
-│   │   ├── schemas.py    # Esquemas de validación de datos con Pydantic v2
-│   │   ├── security.py   # Hashing Bcrypt y generación de tokens JWT
-│   │   └── routers/      # auth, users, products, categories, orders
-│   ├── .env              # << AQUÍ SE COLOCA EL LINK DE NEON (DATABASE_URL) >>
-│   ├── init_db.py        # Script seeder para crear tablas y sembrar datos en Neon
-│   └── requirements.txt  # Dependencias de Python
+│   │   ├── main.py             # Configuración FastAPI, CORS y routers
+│   │   ├── config.py           # Variables de entorno (.env)
+│   │   ├── database.py         # Conexión PostgreSQL / SQLite y auto-migración segura
+│   │   ├── models.py           # Modelos ORM (14 entidades)
+│   │   ├── schemas.py          # Esquemas de validación Pydantic v2
+│   │   ├── security.py         # JWT y hashing Bcrypt
+│   │   ├── routers/            # auth, users, categories, products, services, addresses, orders, payments, chatbot, reviews, notifications
+│   │   └── services/           # Lógica de negocio modular por dominio
+│   ├── .env.example            # Plantilla de variables del Backend
+│   ├── init_db.py              # Script de creación de tablas y datos semilla
+│   └── requirements.txt
 │
-└── database/             # Diseño y documentación de la base de datos
-    ├── MODELO_ER.md      # Diagrama Entidad-Relación y diccionario exhaustivo
-    ├── schema.sql        # Script DDL de tablas, claves foráneas e índices
-    └── seed_data.sql     # Script DML con roles, permisos, usuarios y los 10 postres
+├── database/                   # Diseño y scripts SQL
+│   ├── MODELO_ER.md            # Diagrama Entidad-Relación actualizado
+│   ├── schema.sql              # Script DDL completo
+│   └── seed_data.sql           # Datos iniciales de prueba
+│
+├── .gitignore
+└── render.yaml                 # Blueprint de despliegue en Render
 ```
 
 ---
 
-## 🚀 Puesta en Marcha
+## ⚙️ Variables de Entorno
 
-### 1. Iniciar el Backend (FastAPI + Neon Tech)
+### Backend (`backend/.env`, basado en `backend/.env.example`)
+- `DATABASE_URL`: Cadena de conexión a PostgreSQL (Neon) o `sqlite:///./dulce_delicia.db`.
+- `SECRET_KEY`, `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `RESET_TOKEN_EXPIRE_MINUTES`: Configuración JWT.
+- `CORS_ORIGINS`: Orígenes permitidos del Frontend (separados por coma).
+- `PAYMENT_GATEWAY_PROVIDER`, `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET`, `WOMPI_SANDBOX_MODE`: Credenciales de prueba para la pasarela Wompi Sandbox.
+- `DEFAULT_SHIPPING_COST`, `FREE_SHIPPING_THRESHOLD`: Reglas de costo de domicilio.
+
+### Frontend (`frontend/.env`, basado en `frontend/.env.example`)
+- `VITE_API_URL`: URL base del Backend (ej. `http://localhost:8000/api` en local o la URL pública de Render en producción).
+
+---
+
+## 🚀 Instalación y Ejecución Local
+
+### 1. Backend (FastAPI)
 ```bash
 cd backend
-
-# Instalar librerías
 pip install -r requirements.txt
-
-# Inicializar tablas y cargar los 10 postres en Neon
+cp .env.example .env
 python init_db.py
-
-# Iniciar servidor
 uvicorn app.main:app --reload --port 8000
 ```
-- Documentación interactiva de la API: [http://localhost:8000/docs](http://localhost:8000/docs)
+- Swagger UI: [http://localhost:8000/docs](http://localhost:8000/docs)
 
-### 2. Iniciar el Frontend (React + Vite)
+### 2. Frontend (React + Vite)
 En otra terminal:
 ```bash
 cd frontend
-
-# Iniciar servidor de desarrollo
+npm install
+cp .env.example .env
 npm run dev
 ```
-- Aplicación web: [http://localhost:5173](http://localhost:5173)
+- Aplicación Web: [http://localhost:5173](http://localhost:5173)
+
+---
+
+## 🔐 Credenciales de Prueba (`init_db.py`)
+- **Administrador**: `admin@dulcedelicia.com` / `Dulce2026*!`
+- **Empleado (Repostero)**: `empleado@dulcedelicia.com` / `Dulce2026*!`
+- **Empleado (Repartidor)**: `repartidor@dulcedelicia.com` / `Dulce2026*!`
+- **Cliente**: `cliente@dulcedelicia.com` / `Dulce2026*!`

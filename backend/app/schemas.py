@@ -1,7 +1,7 @@
 from datetime import datetime
 import re
 from typing import Annotated, Literal, Optional, List
-from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 VALID_EMPLOYEE_SUBROLES = ("Repostero", "Repartidor")
@@ -31,10 +31,12 @@ def validate_password(value: str) -> str:
 def validate_phone(value: Optional[str]) -> Optional[str]:
     if value is None or value == "":
         return value
-    digits = re.sub(r"\D", "", value)
-    if not re.fullmatch(r"[0-9+ -]+", value) or not 7 <= len(digits) <= 15:
-        raise ValueError("El teléfono debe contener entre 7 y 15 dígitos.")
-    return value
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if not re.fullmatch(r"[0-9]{10}", cleaned):
+        raise ValueError("El teléfono debe contener exactamente 10 números (solo dígitos).")
+    return cleaned
 
 
 Password = Annotated[str, Field(min_length=8), AfterValidator(validate_password)]
@@ -72,7 +74,7 @@ class UsuarioBase(BaseModel):
     nombre: str = Field(..., min_length=2, max_length=100)
     apellido: str = Field(..., min_length=2, max_length=100)
     tipo_documento: str = Field(default="CC")
-    numero_documento: str = Field(..., min_length=6, max_length=15, pattern="^[a-zA-Z0-9]+$")
+    numero_documento: str = Field(..., min_length=6, max_length=15, pattern="^[0-9]+$")
     telefono: PhoneNumber = None
     direccion: Optional[str] = None
     email: EmailStr
@@ -92,7 +94,7 @@ class UsuarioUpdate(BaseModel):
     apellido: Optional[str] = Field(None, min_length=2, max_length=100)
     tipo_documento: Optional[str] = None
     numero_documento: Optional[str] = Field(
-        None, min_length=6, max_length=15, pattern="^[a-zA-Z0-9]+$"
+        None, min_length=6, max_length=15, pattern="^[0-9]+$"
     )
     telefono: PhoneNumber = None
     direccion: Optional[str] = None
@@ -163,6 +165,9 @@ class CategoriaResponse(CategoriaBase):
 class ProductoBase(BaseModel):
     nombre: str = Field(..., min_length=2, max_length=150)
     descripcion: str
+    caracteristicas: Optional[str] = None
+    porciones: Optional[str] = Field(None, max_length=80)
+    etiquetas: Optional[str] = Field(None, max_length=200)
     precio: float = Field(..., ge=0)
     stock: int = Field(default=0, ge=0)
     categoria_id: int
@@ -175,6 +180,9 @@ class ProductoCreate(ProductoBase):
 class ProductoUpdate(BaseModel):
     nombre: Optional[str] = None
     descripcion: Optional[str] = None
+    caracteristicas: Optional[str] = None
+    porciones: Optional[str] = Field(None, max_length=80)
+    etiquetas: Optional[str] = Field(None, max_length=200)
     precio: Optional[float] = None
     stock: Optional[int] = None
     categoria_id: Optional[int] = None
@@ -191,19 +199,160 @@ class ProductoResponse(ProductoBase):
         from_attributes = True
 
 # -------------------------------------------------------------
+# Esquemas de Servicios de Repostería y Eventos
+# -------------------------------------------------------------
+class ServicioBase(BaseModel):
+    nombre: str = Field(..., min_length=3, max_length=150)
+    descripcion: str = Field(..., min_length=5)
+    caracteristicas: Optional[str] = None
+    condiciones: str = Field(..., min_length=5)
+    precio: float = Field(default=0.0, ge=0)
+    precio_referencial: Optional[str] = Field(None, max_length=100)
+    duracion_estimada: Optional[str] = Field(None, max_length=80)
+    imagen_url: Optional[str] = None
+    activo: bool = True
+
+class ServicioCreate(ServicioBase):
+    pass
+
+class ServicioUpdate(BaseModel):
+    nombre: Optional[str] = Field(None, min_length=3, max_length=150)
+    descripcion: Optional[str] = None
+    caracteristicas: Optional[str] = None
+    condiciones: Optional[str] = None
+    precio: Optional[float] = Field(None, ge=0)
+    precio_referencial: Optional[str] = Field(None, max_length=100)
+    duracion_estimada: Optional[str] = Field(None, max_length=80)
+    imagen_url: Optional[str] = None
+    activo: Optional[bool] = None
+
+class ServicioResponse(ServicioBase):
+    id: int
+    fecha_creacion: datetime
+    fecha_actualizacion: datetime
+
+    class Config:
+        from_attributes = True
+
+# -------------------------------------------------------------
+# Esquemas de Direcciones de Entrega
+# -------------------------------------------------------------
+class DireccionBase(BaseModel):
+    alias: str = Field(default="Principal", min_length=2, max_length=60)
+    direccion: str = Field(..., min_length=4, max_length=255)
+    ciudad: str = Field(default="Medellín", min_length=2, max_length=100)
+    departamento: str = Field(default="Antioquia", min_length=2, max_length=100)
+    referencia: Optional[str] = Field(None, max_length=255)
+    es_principal: bool = False
+
+class DireccionCreate(DireccionBase):
+    pass
+
+class DireccionUpdate(BaseModel):
+    alias: Optional[str] = Field(None, min_length=2, max_length=60)
+    direccion: Optional[str] = Field(None, min_length=4, max_length=255)
+    ciudad: Optional[str] = Field(None, min_length=2, max_length=100)
+    departamento: Optional[str] = Field(None, min_length=2, max_length=100)
+    referencia: Optional[str] = Field(None, max_length=255)
+    es_principal: Optional[bool] = None
+
+class DireccionResponse(DireccionBase):
+    id: int
+    usuario_id: int
+    fecha_creacion: datetime
+
+    class Config:
+        from_attributes = True
+
+# -------------------------------------------------------------
+# Esquemas de Pagos y Transacciones (Pasarela Electrónica)
+# -------------------------------------------------------------
+VALID_PAYMENT_STATES = ("Pendiente", "Aprobada", "Rechazada", "Cancelada")
+
+class TransaccionResponse(BaseModel):
+    id: int
+    pago_id: int
+    pedido_id: int
+    referencia: str
+    transaccion_pasarela_id: Optional[str] = None
+    pasarela: str
+    metodo: Optional[str] = None
+    monto: float
+    estado: str
+    mensaje_respuesta: Optional[str] = None
+    fecha_transaccion: datetime
+
+    class Config:
+        from_attributes = True
+
+class PagoResponse(BaseModel):
+    id: int
+    pedido_id: int
+    usuario_id: int
+    pasarela: str
+    metodo_pago: str
+    monto: float
+    moneda: str
+    estado: str
+    referencia_externa: str
+    fecha_creacion: datetime
+    fecha_actualizacion: datetime
+    transacciones: List[TransaccionResponse] = []
+
+    class Config:
+        from_attributes = True
+
+class IniciarPagoRequest(BaseModel):
+    pedido_id: int
+    metodo_pago: str = Field(default="Tarjeta de Crédito / Débito")
+    pasarela: str = Field(default="Wompi")
+
+class IniciarPagoResponse(BaseModel):
+    pago: PagoResponse
+    public_key: str
+    referencia: str
+    monto_centavos: int
+    moneda: str
+    firma_integridad: str
+    sandbox: bool
+    checkout_url: Optional[str] = None
+
+class ProcesarPagoSandboxRequest(BaseModel):
+    referencia: str
+    estado: Literal["Pendiente", "Aprobada", "Rechazada", "Cancelada"]
+    metodo: Optional[str] = Field(default="Tarjeta de Crédito (Sandbox)")
+    mensaje_respuesta: Optional[str] = None
+
+# -------------------------------------------------------------
 # Esquemas de Pedidos y Detalles
 # -------------------------------------------------------------
 class DetallePedidoCreate(BaseModel):
-    producto_id: int
+    producto_id: Optional[int] = None
+    servicio_id: Optional[int] = None
+    tipo_item: Literal["producto", "servicio"] = "producto"
     cantidad: int = Field(..., gt=0)
+
+    @model_validator(mode="after")
+    def validate_item_reference(self):
+        if self.tipo_item == "producto" and not self.producto_id:
+            if self.servicio_id:
+                self.tipo_item = "servicio"
+            else:
+                raise ValueError("Debes indicar producto_id para un ítem de tipo producto.")
+        if self.tipo_item == "servicio" and not self.servicio_id:
+            raise ValueError("Debes indicar servicio_id para un ítem de tipo servicio.")
+        return self
 
 class DetallePedidoResponse(BaseModel):
     id: int
-    producto_id: int
+    producto_id: Optional[int] = None
+    servicio_id: Optional[int] = None
+    tipo_item: str = "producto"
     cantidad: int
     precio_unitario: float
     subtotal: float
     producto: Optional[ProductoResponse] = None
+    servicio: Optional[ServicioResponse] = None
 
     class Config:
         from_attributes = True
@@ -222,10 +371,15 @@ class UsuarioResumen(BaseModel):
 
 class PedidoCreate(BaseModel):
     cliente_id: Optional[int] = None
-    metodo_pago: str = Field(default="Transferencia")
+    metodo_pago: str = Field(default="Wompi")
+    nombre_contacto: Optional[str] = Field(None, max_length=150)
+    correo_contacto: Optional[EmailStr] = None
+    telefono_contacto: Optional[str] = Field(None, max_length=25)
     direccion_entrega: str = Field(..., min_length=3, max_length=255)
+    ciudad: Optional[str] = Field(None, max_length=100)
+    departamento: Optional[str] = Field(None, max_length=100)
     notas: Optional[str] = None
-    items: List[DetallePedidoCreate] = Field(..., min_items=1)
+    items: List[DetallePedidoCreate] = Field(..., min_length=1)
 
 class PedidoStatusUpdate(BaseModel):
     estado: str = Field(
@@ -238,10 +392,17 @@ class PedidoResponse(BaseModel):
     usuario_id: int
     repostero_id: Optional[int] = None
     repartidor_id: Optional[int] = None
+    subtotal: float = 0.0
+    costo_envio: float = 0.0
     total: float
     estado: str
     metodo_pago: str
+    nombre_contacto: Optional[str] = None
+    correo_contacto: Optional[str] = None
+    telefono_contacto: Optional[str] = None
     direccion_entrega: str
+    ciudad: Optional[str] = None
+    departamento: Optional[str] = None
     notas: Optional[str] = None
     fecha_pedido: datetime
     fecha_actualizacion: datetime
@@ -249,6 +410,7 @@ class PedidoResponse(BaseModel):
     repostero: Optional[UsuarioResumen] = None
     repartidor: Optional[UsuarioResumen] = None
     items: List[DetallePedidoResponse] = []
+    pagos: List[PagoResponse] = []
 
     class Config:
         from_attributes = True

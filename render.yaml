@@ -17,6 +17,22 @@ services:
         value: "480"
       - key: CORS_ORIGINS
         value: "*"
+      - key: PAYMENT_GATEWAY_PROVIDER
+        value: Wompi
+      - key: WOMPI_PUBLIC_KEY
+        sync: false
+      - key: WOMPI_PRIVATE_KEY
+        sync: false
+      - key: WOMPI_INTEGRITY_SECRET
+        sync: false
+      - key: WOMPI_EVENTS_SECRET
+        sync: false
+      - key: WOMPI_SANDBOX_MODE
+        value: "true"
+      - key: DEFAULT_SHIPPING_COST
+        value: "8000"
+      - key: FREE_SHIPPING_THRESHOLD
+        value: "100000"
 
   # 2. Sitio Estático Frontend (React + Vite)
   - type: web

@@ -13,10 +13,30 @@ router = APIRouter(prefix="/api/orders", tags=["Pedidos"])
 @router.get("", response_model=List[PedidoResponse])
 def get_orders(
     estado: Optional[str] = Query(None, description="Filtrar por estado del pedido"),
+    search: Optional[str] = Query(None, description="Buscar por número de pedido o cliente"),
+    fecha_inicio: Optional[str] = Query(None, description="Fecha inicial YYYY-MM-DD"),
+    fecha_fin: Optional[str] = Query(None, description="Fecha final YYYY-MM-DD"),
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(get_current_user),
 ):
-    return order_service.list_orders(current_user, db, estado=estado)
+    return order_service.list_orders(
+        current_user,
+        db,
+        estado=estado,
+        search=search,
+        fecha_inicio=fecha_inicio,
+        fecha_fin=fecha_fin,
+    )
+
+
+@router.get("/reports/summary")
+def get_sales_report(
+    fecha_inicio: Optional[str] = Query(None, description="Fecha inicial YYYY-MM-DD"),
+    fecha_fin: Optional[str] = Query(None, description="Fecha final YYYY-MM-DD"),
+    db: Session = Depends(get_db),
+    admin: Usuario = Depends(require_admin),
+):
+    return order_service.get_sales_report(db, fecha_inicio=fecha_inicio, fecha_fin=fecha_fin)
 
 
 @router.get("/{order_id}", response_model=PedidoResponse)
@@ -74,6 +94,7 @@ def complete_delivery_order(
 
 
 @router.put("/{order_id}/status", response_model=PedidoResponse)
+@router.patch("/{order_id}/status", response_model=PedidoResponse)
 def update_order_status(
     order_id: int,
     status_in: PedidoStatusUpdate,

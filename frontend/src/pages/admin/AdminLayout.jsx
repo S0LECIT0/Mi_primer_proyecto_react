@@ -1,16 +1,27 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import LogoutModal from '../../components/auth/LogoutModal'
 import logo from '../../assets/logo.jpg'
-import { authService } from '../../services/api'
+import { authService, notificationService } from '../../services/api'
 
 export default function AdminLayout() {
   const [currentUser, setCurrentUser] = useState(null)
   const [checkingAuth, setCheckingAuth] = useState(true)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false)
+  const [notifications, setNotifications] = useState([])
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [notifOpen, setNotifOpen] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
+
+  const refreshNotifications = useCallback(async () => {
+    const res = await notificationService.getAll()
+    if (res.ok && res.data) {
+      setNotifications(Array.isArray(res.data.items) ? res.data.items : [])
+      setUnreadCount(Number(res.data.unread_count || 0))
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -43,7 +54,8 @@ export default function AdminLayout() {
           nombre: u.nombre,
           apellido: u.apellido,
           rol_id: u.rol_id,
-          rol: rolNombre
+          rol: rolNombre,
+          subrol: u.subrol || null
         }
         const remembered = Boolean(localStorage.getItem('dulce_delicia_session'))
         authService.setSession(resolvedUser, remembered)
@@ -64,9 +76,32 @@ export default function AdminLayout() {
     }
   }, [navigate])
 
+  useEffect(() => {
+    if (!currentUser) return
+    refreshNotifications()
+    const timer = setInterval(refreshNotifications, 10000)
+    return () => clearInterval(timer)
+  }, [currentUser, refreshNotifications])
+
   const handleLogout = () => {
     authService.clearSession()
     navigate('/login')
+  }
+
+  const handleOpenNotification = async (notif) => {
+    if (!notif.leida) {
+      await notificationService.markAsRead(notif.id)
+      refreshNotifications()
+    }
+    setNotifOpen(false)
+    if (notif.pedido_id) {
+      navigate('/admin/pedidos')
+    }
+  }
+
+  const handleMarkAllRead = async () => {
+    await notificationService.markAllAsRead()
+    refreshNotifications()
   }
 
   const navLinkClass = ({ isActive }) =>
@@ -83,6 +118,9 @@ export default function AdminLayout() {
   }
 
   const isAdmin = currentUser?.rol === 'Administrador'
+  const roleLabel = currentUser?.subrol
+    ? `${currentUser.rol} · ${currentUser.subrol}`
+    : currentUser?.rol
 
   return (
     <div className="min-h-screen bg-[#faf5f0] text-logo-brown flex">
@@ -119,7 +157,7 @@ export default function AdminLayout() {
                 ? 'bg-purple-100 text-purple-700'
                 : 'bg-emerald-100 text-emerald-700'
             }`}>
-              {currentUser?.rol}
+              {roleLabel}
             </span>
           </div>
         </div>
@@ -129,6 +167,16 @@ export default function AdminLayout() {
           <NavLink to="/admin" end className={navLinkClass}>
             <span className="text-lg">📊</span>
             <span>Dashboard</span>
+          </NavLink>
+
+          <NavLink to="/admin/pedidos" className={navLinkClass}>
+            <span className="text-lg">📦</span>
+            <span className="flex-1">Pedidos y Cocina</span>
+            {unreadCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                {unreadCount}
+              </span>
+            )}
           </NavLink>
 
           {isAdmin && (
@@ -193,6 +241,9 @@ export default function AdminLayout() {
               <NavLink to="/admin" end onClick={() => setMobileSidebarOpen(false)} className={navLinkClass}>
                 <span>📊</span> <span>Dashboard</span>
               </NavLink>
+              <NavLink to="/admin/pedidos" onClick={() => setMobileSidebarOpen(false)} className={navLinkClass}>
+                <span>📦</span> <span>Pedidos y Cocina</span>
+              </NavLink>
               {isAdmin && (
                 <NavLink to="/admin/usuarios" onClick={() => setMobileSidebarOpen(false)} className={navLinkClass}>
                   <span>👥</span> <span>Usuarios y Roles</span>
@@ -241,6 +292,7 @@ export default function AdminLayout() {
             <div>
               <h2 className="font-display text-lg sm:text-xl font-bold text-logo-brown leading-tight">
                 {location.pathname === '/admin' && 'Panel de Administración'}
+                {location.pathname === '/admin/pedidos' && 'Pedidos, Cocina y Reparto'}
                 {location.pathname === '/admin/usuarios' && 'Gestión de Usuarios y Roles'}
                 {location.pathname === '/admin/productos' && 'Gestión del Catálogo de Postres'}
                 {location.pathname === '/admin/resenas' && 'Moderación del Miniblog'}
@@ -251,10 +303,83 @@ export default function AdminLayout() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 relative">
+            {/* Campana de Notificaciones */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((prev) => !prev)}
+                className="relative p-2 rounded-full bg-logo-cream/80 hover:bg-logo-pinkLight/60 border border-logo-pink/30 text-logo-brown transition-colors cursor-pointer"
+                aria-label="Notificaciones"
+              >
+                <span className="text-lg leading-none">🔔</span>
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-logo-pink/25 z-50 overflow-hidden animate-fadeIn">
+                  <div className="px-4 py-3 bg-logo-cream/70 border-b border-logo-pink/20 flex items-center justify-between">
+                    <span className="font-display font-bold text-sm text-logo-brown">
+                      Notificaciones ({unreadCount} sin leer)
+                    </span>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllRead}
+                        className="text-[11px] font-semibold text-logo-pinkHover hover:underline cursor-pointer"
+                      >
+                        Marcar todas leídas
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-80 overflow-y-auto divide-y divide-logo-pink/10">
+                    {notifications.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-logo-brownLight">
+                        No tienes notificaciones por ahora.
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => handleOpenNotification(n)}
+                          className={`w-full text-left px-4 py-3 hover:bg-logo-vanilla/60 transition-colors cursor-pointer ${
+                            !n.leida ? 'bg-amber-50/70' : 'bg-white'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-bold text-logo-brown">
+                              {!n.leida && <span className="inline-block w-2 h-2 rounded-full bg-rose-500 mr-1.5" />}
+                              {n.titulo}
+                            </span>
+                            <span className="text-[10px] text-gray-400 shrink-0">
+                              {n.fecha_creacion
+                                ? new Date(n.fecha_creacion).toLocaleTimeString('es-CO', {
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                  })
+                                : ''}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-logo-brownLight mt-0.5 leading-snug">
+                            {n.mensaje}
+                          </p>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              {currentUser?.rol}
+              {roleLabel}
             </span>
 
             <div className="w-9 h-9 rounded-full bg-logo-pink/20 text-logo-brown font-bold flex items-center justify-center text-xs border border-logo-pink/30">
@@ -264,7 +389,7 @@ export default function AdminLayout() {
         </header>
 
         <main className="flex-1 p-4 sm:p-8 overflow-y-auto">
-          <Outlet context={{ currentUser }} />
+          <Outlet context={{ currentUser, refreshNotifications }} />
         </main>
       </div>
 

@@ -2,6 +2,13 @@ import React, { useState } from 'react'
 import Header from '../components/Header'
 import Footer from '../components/Footer'
 import WhatsAppButton from '../components/WhatsAppButton'
+import FieldMessage from '../components/FieldMessage'
+import {
+  validatePersonName,
+  validateEmail,
+  validatePhone,
+  inputBorderClass
+} from '../utils/validators'
 
 export default function Contacto() {
   const [formData, setFormData] = useState({
@@ -16,19 +23,18 @@ export default function Contacto() {
   const [enviado, setEnviado] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
 
-  // Validaciones
-  const nombreTrim = formData.nombre.trim()
-  const contieneNumeros = /[0-9]/.test(formData.nombre)
-  const isNombreValid =
-    nombreTrim.length >= 2 &&
-    /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(formData.nombre) &&
-    !contieneNumeros
-
-  const correoTrim = formData.correo.trim()
-  const isEmailValid = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(correoTrim)
-
+  // Validaciones en tiempo real
+  const nombreError = validatePersonName(formData.nombre, 'El nombre')
+  const correoError = validateEmail(formData.correo)
+  const telefonoError = validatePhone(formData.telefono, { required: false })
   const mensajeTrim = formData.mensaje.trim()
-  const isMensajeValid = mensajeTrim.length >= 5
+  const mensajeError = !mensajeTrim
+    ? 'El mensaje es obligatorio y no puede contener solo espacios.'
+    : mensajeTrim.length < 5
+    ? 'El mensaje debe tener al menos 5 caracteres.'
+    : ''
+
+  const showField = (field) => Boolean(touched[field] || String(formData[field] || '').length > 0)
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -36,6 +42,7 @@ export default function Contacto() {
       ...prev,
       [name]: value
     }))
+    setTouched(prev => ({ ...prev, [name]: true }))
     if (errorMsg) setErrorMsg('')
   }
 
@@ -45,26 +52,10 @@ export default function Contacto() {
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    setTouched({ nombre: true, correo: true, mensaje: true })
+    setTouched({ nombre: true, correo: true, telefono: true, mensaje: true })
 
-    if (!isNombreValid) {
-      if (contieneNumeros) {
-        setErrorMsg('El nombre no puede contener números.')
-      } else if (nombreTrim.length === 0) {
-        setErrorMsg('El nombre no puede estar vacío ni contener solo espacios.')
-      } else {
-        setErrorMsg('Por favor ingresa un nombre válido (solo letras, mínimo 2 caracteres).')
-      }
-      return
-    }
-
-    if (!isEmailValid) {
-      setErrorMsg('Por favor ingresa un correo electrónico con formato válido.')
-      return
-    }
-
-    if (!isMensajeValid) {
-      setErrorMsg('El mensaje no puede estar vacío ni contener solo espacios en blanco.')
+    if (nombreError || correoError || telefonoError || mensajeError) {
+      setErrorMsg(nombreError || correoError || telefonoError || mensajeError)
       return
     }
 
@@ -183,7 +174,7 @@ export default function Contacto() {
                   </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-3.5">
+                <form noValidate onSubmit={handleSubmit} className="space-y-3.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label htmlFor="nombre" className="block text-xs font-medium text-logo-brown mb-1">
@@ -197,24 +188,12 @@ export default function Contacto() {
                         onChange={handleChange}
                         onBlur={() => handleBlur('nombre')}
                         placeholder="Ej. Laura Gómez"
-                        required
-                        className={`w-full px-3 py-2 rounded-lg border text-xs sm:text-sm bg-logo-vanilla/40 outline-none transition-all ${
-                          touched.nombre
-                            ? isNombreValid
-                              ? 'border-emerald-400 bg-emerald-50/20'
-                              : 'border-rose-400 bg-rose-50/20'
-                            : 'border-logo-pink/30 focus:border-logo-pink'
-                        }`}
+                        className={`w-full px-3 py-2 rounded-lg border text-xs sm:text-sm bg-logo-vanilla/40 outline-none transition-all ${inputBorderClass(
+                          showField('nombre'),
+                          nombreError
+                        )}`}
                       />
-                      {touched.nombre && !isNombreValid && (
-                        <p className="text-[11px] text-rose-500 mt-0.5">
-                          {contieneNumeros
-                            ? 'El nombre no puede tener números.'
-                            : nombreTrim.length === 0
-                            ? 'No puede contener solo espacios.'
-                            : 'Solo se permiten letras.'}
-                        </p>
-                      )}
+                      <FieldMessage show={showField('nombre')} error={nombreError} successText="Nombre válido" />
                     </div>
 
                     <div>
@@ -229,20 +208,12 @@ export default function Contacto() {
                         onChange={handleChange}
                         onBlur={() => handleBlur('correo')}
                         placeholder="laura@ejemplo.com"
-                        required
-                        className={`w-full px-3 py-2 rounded-lg border text-xs sm:text-sm bg-logo-vanilla/40 outline-none transition-all ${
-                          touched.correo
-                            ? isEmailValid
-                              ? 'border-emerald-400 bg-emerald-50/20'
-                              : 'border-rose-400 bg-rose-50/20'
-                            : 'border-logo-pink/30 focus:border-logo-pink'
-                        }`}
+                        className={`w-full px-3 py-2 rounded-lg border text-xs sm:text-sm bg-logo-vanilla/40 outline-none transition-all ${inputBorderClass(
+                          showField('correo'),
+                          correoError
+                        )}`}
                       />
-                      {touched.correo && !isEmailValid && (
-                        <p className="text-[11px] text-rose-500 mt-0.5">
-                          {correoTrim.length === 0 ? 'No puede contener solo espacios.' : 'Correo inválido.'}
-                        </p>
-                      )}
+                      <FieldMessage show={showField('correo')} error={correoError} successText="Correo válido" />
                     </div>
                   </div>
 
@@ -253,12 +224,22 @@ export default function Contacto() {
                       </label>
                       <input
                         type="tel"
+                        inputMode="numeric"
                         id="telefono"
                         name="telefono"
                         value={formData.telefono}
                         onChange={handleChange}
-                        placeholder="+57 300 000 0000"
-                        className="w-full px-3 py-2 rounded-lg border border-logo-pink/30 focus:border-logo-pink focus:ring-1 focus:ring-logo-pink outline-none text-xs sm:text-sm bg-logo-vanilla/40 transition-all"
+                        onBlur={() => handleBlur('telefono')}
+                        placeholder="3001234567"
+                        className={`w-full px-3 py-2 rounded-lg border text-xs sm:text-sm bg-logo-vanilla/40 outline-none transition-all ${inputBorderClass(
+                          showField('telefono') && formData.telefono.trim().length > 0,
+                          telefonoError
+                        )}`}
+                      />
+                      <FieldMessage
+                        show={showField('telefono') && formData.telefono.trim().length > 0}
+                        error={telefonoError}
+                        successText="Teléfono válido"
                       />
                     </div>
 
@@ -290,20 +271,12 @@ export default function Contacto() {
                       onChange={handleChange}
                       onBlur={() => handleBlur('mensaje')}
                       placeholder="Cuéntanos fecha requerida, cantidad de porciones o requerimientos especiales..."
-                      required
-                      className={`w-full px-3 py-2 rounded-lg border text-xs sm:text-sm bg-logo-vanilla/40 outline-none transition-all resize-none ${
-                        touched.mensaje
-                          ? isMensajeValid
-                            ? 'border-emerald-400 bg-emerald-50/20'
-                            : 'border-rose-400 bg-rose-50/20'
-                          : 'border-logo-pink/30 focus:border-logo-pink'
-                      }`}
+                      className={`w-full px-3 py-2 rounded-lg border text-xs sm:text-sm bg-logo-vanilla/40 outline-none transition-all resize-none ${inputBorderClass(
+                        showField('mensaje'),
+                        mensajeError
+                      )}`}
                     ></textarea>
-                    {touched.mensaje && !isMensajeValid && (
-                      <p className="text-[11px] text-rose-500 mt-0.5">
-                        El mensaje no puede contener solo espacios (mínimo 5 caracteres).
-                      </p>
-                    )}
+                    <FieldMessage show={showField('mensaje')} error={mensajeError} successText="Mensaje válido" />
                   </div>
 
                   <button

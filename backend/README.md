@@ -82,9 +82,24 @@ Una vez iniciado el servidor, puedes probar todos los endpoints desde tu navegad
 - `DELETE /api/products/{id}`: Retiro de postres de la vitrina.
 
 ### Pedidos (`/api/orders`)
-- `POST /api/orders`: Generación de pedido con validación de stock y cálculo de totales.
-- `GET /api/orders`: Historial de pedidos (cliente consulta los suyos, admin consulta todos).
-- `PUT /api/orders/{id}/status`: Actualización de estado en cocina o despacho.
+- `POST /api/orders`: Generación de pedido (productos y/o servicios) con validación de stock y cálculo de subtotal/envío/total.
+- `GET /api/orders`: Historial de pedidos con filtros por estado, búsqueda (# o cliente) y fechas.
+- `GET /api/orders/reports/summary`: Reporte básico de ventas para administración.
+- `PUT / PATCH /api/orders/{id}/status`: Actualización de estado en cocina o despacho.
+
+### Servicios (`/api/services`) y Direcciones (`/api/addresses`)
+- `GET / POST / PUT / PATCH / DELETE /api/services`: Gestión del catálogo de servicios.
+- `GET / POST / PUT / PATCH / DELETE /api/addresses`: Libreta de direcciones del usuario autenticado.
+
+### Pasarela de Pagos (`/api/payments`)
+- `POST /api/payments/initiate`: Inicia una orden de pago con firma SHA-256 desde el servidor.
+- `POST /api/payments/sandbox/process`: Simula estados `Pendiente`, `Aprobada`, `Rechazada` y `Cancelada`.
+- `GET /api/payments/status/{referencia}`: Consulta el estado de una transacción.
+- `POST /api/payments/webhook`: Receptor de notificaciones Webhook de la pasarela.
+
+### Asistente Virtual (`/api/chatbot`)
+- `GET /api/chatbot/info`: Información pública de la tienda y preguntas frecuentes.
+- `POST /api/chatbot/query`: Procesamiento de preguntas del asistente virtual conectado a la BD.
 
 ## 5. Validaciones y autenticación por tokens
 

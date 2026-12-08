@@ -1,5 +1,12 @@
 import React, { useState } from 'react'
 import { authService } from '../../services/api'
+import FieldMessage from '../FieldMessage'
+import {
+  validateEmail,
+  validateStrongPassword,
+  validateConfirmPassword,
+  inputBorderClass
+} from '../../utils/validators'
 
 export default function RecoverPassword({ onBackToLogin }) {
   const [step, setStep] = useState('request') // 'request' | 'reset' | 'done'
@@ -9,27 +16,32 @@ export default function RecoverPassword({ onBackToLogin }) {
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [touched, setTouched] = useState(false)
+  const [touched, setTouched] = useState({})
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
 
-  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-  const isNewPasswordValid =
-    newPassword.length >= 8 &&
-    !/\s/.test(newPassword) &&
-    /[A-Z]/.test(newPassword) &&
-    /[0-9]/.test(newPassword) &&
-    /[*_\-.,]/.test(newPassword) &&
-    newPassword === confirmPassword
+  const emailError = validateEmail(email)
+  const tokenError = resetToken.trim().length >= 10
+    ? ''
+    : !resetToken.trim()
+    ? 'El token de recuperación es obligatorio.'
+    : 'El token parece incompleto (mínimo 10 caracteres).'
+  const newPasswordError = validateStrongPassword(newPassword, { required: true })
+  const confirmPasswordError = validateConfirmPassword(newPassword, confirmPassword, { required: true })
+
+  const showEmailState = Boolean(touched.email || email.length > 0)
+  const showTokenState = Boolean(touched.resetToken || resetToken.length > 0)
+  const showNewPwState = Boolean(touched.newPassword || newPassword.length > 0)
+  const showConfirmPwState = Boolean(touched.confirmPassword || confirmPassword.length > 0)
 
   const handleRequestSubmit = async (e) => {
     e.preventDefault()
-    setTouched(true)
+    setTouched((prev) => ({ ...prev, email: true }))
     setErrorMsg('')
 
-    if (!isEmailValid) {
-      setErrorMsg('Por favor ingresa un correo electrónico con formato válido.')
+    if (emailError) {
+      setErrorMsg(emailError)
       return
     }
 
@@ -50,24 +62,16 @@ export default function RecoverPassword({ onBackToLogin }) {
 
   const handleResetSubmit = async (e) => {
     e.preventDefault()
+    setTouched((prev) => ({
+      ...prev,
+      resetToken: true,
+      newPassword: true,
+      confirmPassword: true
+    }))
     setErrorMsg('')
 
-    if (!resetToken.trim()) {
-      setErrorMsg('Debes ingresar el token de recuperación.')
-      return
-    }
-    if (
-      newPassword.length < 8 ||
-      /\s/.test(newPassword) ||
-      !/[A-Z]/.test(newPassword) ||
-      !/[0-9]/.test(newPassword) ||
-      !/[*_\-.,]/.test(newPassword)
-    ) {
-      setErrorMsg('La contraseña debe tener mínimo 8 caracteres, una mayúscula, un número y un carácter especial (* _ - . ,), sin espacios.')
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      setErrorMsg('Las contraseñas no coinciden.')
+    if (tokenError || newPasswordError || confirmPasswordError) {
+      setErrorMsg(tokenError || newPasswordError || confirmPasswordError)
       return
     }
 
@@ -108,7 +112,7 @@ export default function RecoverPassword({ onBackToLogin }) {
       )}
 
       {step === 'request' && (
-        <form onSubmit={handleRequestSubmit} className="space-y-4">
+        <form noValidate onSubmit={handleRequestSubmit} className="space-y-4">
           <div>
             <label htmlFor="recover-email" className="block text-xs font-semibold text-logo-brown mb-1">
               Correo Electrónico *
@@ -119,24 +123,17 @@ export default function RecoverPassword({ onBackToLogin }) {
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value)
+                setTouched((prev) => ({ ...prev, email: true }))
                 if (errorMsg) setErrorMsg('')
               }}
-              onBlur={() => setTouched(true)}
+              onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
               placeholder="nombre@ejemplo.com"
-              required
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
-                touched
-                  ? isEmailValid
-                    ? 'border-emerald-400 bg-emerald-50/20'
-                    : 'border-rose-400 bg-rose-50/30'
-                  : 'border-logo-pink/30 focus:border-logo-pink'
-              }`}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${inputBorderClass(
+                showEmailState,
+                emailError
+              )}`}
             />
-            {touched && !isEmailValid && (
-              <p className="text-[11px] text-rose-500 mt-1">
-                El formato del correo electrónico no es válido.
-              </p>
-            )}
+            <FieldMessage show={showEmailState} error={emailError} successText="Correo válido" />
           </div>
 
           <button
@@ -150,7 +147,7 @@ export default function RecoverPassword({ onBackToLogin }) {
       )}
 
       {step === 'reset' && (
-        <form onSubmit={handleResetSubmit} className="space-y-4 animate-fadeIn">
+        <form noValidate onSubmit={handleResetSubmit} className="space-y-4 animate-fadeIn">
           <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
             <p className="font-semibold mb-1">{successMsg}</p>
             <p className="text-[11px] break-all font-mono bg-white/80 p-2 rounded-lg border border-emerald-200 mt-1">
@@ -165,16 +162,24 @@ export default function RecoverPassword({ onBackToLogin }) {
             <input
               type="text"
               value={resetToken}
-              onChange={(e) => setResetToken(e.target.value)}
-              required
-              className="w-full px-3.5 py-2 rounded-xl border border-logo-pink/30 text-xs font-mono outline-none focus:border-logo-pink"
+              onChange={(e) => {
+                setResetToken(e.target.value)
+                setTouched((prev) => ({ ...prev, resetToken: true }))
+                if (errorMsg) setErrorMsg('')
+              }}
+              onBlur={() => setTouched((prev) => ({ ...prev, resetToken: true }))}
+              className={`w-full px-3.5 py-2 rounded-xl border text-xs font-mono outline-none ${inputBorderClass(
+                showTokenState,
+                tokenError
+              )}`}
             />
+            <FieldMessage show={showTokenState} error={tokenError} successText="Token listo" />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="block text-xs font-semibold text-logo-brown">
-                Nueva Contraseña (mínimo 8 caracteres, mayúscula, número y carácter especial) *
+                Nueva Contraseña *
               </label>
               <button
                 type="button"
@@ -187,10 +192,22 @@ export default function RecoverPassword({ onBackToLogin }) {
             <input
               type={showPassword ? 'text' : 'password'}
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
+              onChange={(e) => {
+                setNewPassword(e.target.value)
+                setTouched((prev) => ({ ...prev, newPassword: true }))
+                if (errorMsg) setErrorMsg('')
+              }}
+              onBlur={() => setTouched((prev) => ({ ...prev, newPassword: true }))}
               placeholder="Ej. Dulce123*"
-              required
-              className="w-full px-3.5 py-2.5 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none ${inputBorderClass(
+                showNewPwState,
+                newPasswordError
+              )}`}
+            />
+            <FieldMessage
+              show={showNewPwState}
+              error={newPasswordError}
+              successText="Contraseña segura"
             />
           </div>
 
@@ -201,16 +218,28 @@ export default function RecoverPassword({ onBackToLogin }) {
             <input
               type={showPassword ? 'text' : 'password'}
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value)
+                setTouched((prev) => ({ ...prev, confirmPassword: true }))
+                if (errorMsg) setErrorMsg('')
+              }}
+              onBlur={() => setTouched((prev) => ({ ...prev, confirmPassword: true }))}
               placeholder="Repite la nueva contraseña"
-              required
-              className="w-full px-3.5 py-2.5 rounded-xl border border-logo-pink/30 text-xs sm:text-sm outline-none focus:border-logo-pink"
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm outline-none ${inputBorderClass(
+                showConfirmPwState,
+                confirmPasswordError
+              )}`}
+            />
+            <FieldMessage
+              show={showConfirmPwState}
+              error={confirmPasswordError}
+              successText="Las contraseñas coinciden"
             />
           </div>
 
           <button
             type="submit"
-            disabled={loading || !isNewPasswordValid}
+            disabled={loading}
             className="w-full py-2.5 px-4 rounded-full bg-logo-pink hover:bg-logo-pinkHover text-white text-xs sm:text-sm font-semibold shadow-md transition-all cursor-pointer disabled:opacity-50"
           >
             {loading ? 'Actualizando contraseña...' : 'Restablecer contraseña'}

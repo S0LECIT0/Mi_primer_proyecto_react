@@ -16,7 +16,7 @@ if db_url.startswith("sqlite"):
 engine = create_engine(
     db_url,
     connect_args=connect_args,
-    pool_pre_ping=True  # Recomendado para conexiones serverless de Neon (mantiene viva la conexión)
+    pool_pre_ping=True,  # Recomendado para conexiones serverless de Neon (mantiene viva la conexión)
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -39,6 +39,15 @@ def ensure_schema_updates():
         if "subrol" not in user_cols:
             alter_statements.append("ALTER TABLE usuarios ADD COLUMN subrol VARCHAR(30)")
 
+    if "productos" in existing_tables:
+        prod_cols = {col["name"] for col in inspector.get_columns("productos")}
+        if "caracteristicas" not in prod_cols:
+            alter_statements.append("ALTER TABLE productos ADD COLUMN caracteristicas TEXT")
+        if "porciones" not in prod_cols:
+            alter_statements.append("ALTER TABLE productos ADD COLUMN porciones VARCHAR(80)")
+        if "etiquetas" not in prod_cols:
+            alter_statements.append("ALTER TABLE productos ADD COLUMN etiquetas VARCHAR(200)")
+
     if "pedidos" in existing_tables:
         order_cols = {col["name"] for col in inspector.get_columns("pedidos")}
         if "repostero_id" not in order_cols:
@@ -55,6 +64,34 @@ def ensure_schema_updates():
                 )
             else:
                 alter_statements.append("ALTER TABLE pedidos ADD COLUMN repartidor_id INTEGER")
+        if "subtotal" not in order_cols:
+            alter_statements.append("ALTER TABLE pedidos ADD COLUMN subtotal NUMERIC(12, 2) NOT NULL DEFAULT 0.00")
+        if "costo_envio" not in order_cols:
+            alter_statements.append("ALTER TABLE pedidos ADD COLUMN costo_envio NUMERIC(10, 2) NOT NULL DEFAULT 0.00")
+        if "nombre_contacto" not in order_cols:
+            alter_statements.append("ALTER TABLE pedidos ADD COLUMN nombre_contacto VARCHAR(150)")
+        if "correo_contacto" not in order_cols:
+            alter_statements.append("ALTER TABLE pedidos ADD COLUMN correo_contacto VARCHAR(150)")
+        if "telefono_contacto" not in order_cols:
+            alter_statements.append("ALTER TABLE pedidos ADD COLUMN telefono_contacto VARCHAR(25)")
+        if "ciudad" not in order_cols:
+            alter_statements.append("ALTER TABLE pedidos ADD COLUMN ciudad VARCHAR(100)")
+        if "departamento" not in order_cols:
+            alter_statements.append("ALTER TABLE pedidos ADD COLUMN departamento VARCHAR(100)")
+
+    if "detalle_pedidos" in existing_tables:
+        det_cols = {col["name"]: col for col in inspector.get_columns("detalle_pedidos")}
+        if "servicio_id" not in det_cols:
+            if dialect == "postgresql":
+                alter_statements.append(
+                    "ALTER TABLE detalle_pedidos ADD COLUMN servicio_id INTEGER REFERENCES servicios(id) ON DELETE RESTRICT"
+                )
+            else:
+                alter_statements.append("ALTER TABLE detalle_pedidos ADD COLUMN servicio_id INTEGER")
+        if "tipo_item" not in det_cols:
+            alter_statements.append("ALTER TABLE detalle_pedidos ADD COLUMN tipo_item VARCHAR(20) NOT NULL DEFAULT 'producto'")
+        if dialect == "postgresql" and "producto_id" in det_cols and not det_cols["producto_id"].get("nullable", True):
+            alter_statements.append("ALTER TABLE detalle_pedidos ALTER COLUMN producto_id DROP NOT NULL")
 
     if alter_statements:
         with engine.begin() as conn:
