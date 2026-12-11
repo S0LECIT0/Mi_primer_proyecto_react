@@ -109,10 +109,4 @@ npm run dev
 ```
 - Aplicación Web: [http://localhost:5173](http://localhost:5173)
 
----
 
-## 🔐 Credenciales de Prueba (`init_db.py`)
-- **Administrador**: `admin@dulcedelicia.com` / `Dulce2026*!`
-- **Empleado (Repostero)**: `empleado@dulcedelicia.com` / `Dulce2026*!`
-- **Empleado (Repartidor)**: `repartidor@dulcedelicia.com` / `Dulce2026*!`
-- **Cliente**: `cliente@dulcedelicia.com` / `Dulce2026*!`
